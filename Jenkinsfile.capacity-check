@@ -1,0 +1,32 @@
+// Validation pipeline: select the desired branch in the job SCM. This job never deploys.
+pipeline {
+  agent any
+  options { disableConcurrentBuilds(); skipDefaultCheckout(); timeout(time: 25, unit: 'MINUTES') }
+  stages {
+    stage('Obtener revisión exacta') {
+      steps { deleteDir(); checkout scm; sh 'git rev-parse HEAD' }
+    }
+    stage('Backend y pruebas de Capacidad') {
+      steps { dir('back') { sh 'mvn -B -ntp clean verify' } }
+      post { always { junit testResults: 'back/target/surefire-reports/TEST-*.xml', allowEmptyResults: true } }
+    }
+    stage('Frontend y regresión') {
+      steps { dir('front') { sh 'npm ci --no-audit --no-fund && node --test tests/*.test.cjs && npm run build -- --base-href=/tasktracker/' } }
+    }
+    stage('Archivar candidata') {
+      steps {
+        sh '''
+          set -eu
+          mkdir -p dist-package/backend dist-package/frontend
+          cp back/target/task-tracker-backend-*.jar dist-package/backend/
+          cp -r front/dist/frontend/browser/. dist-package/frontend/
+          cp back/deploy/capacity-v1.sql dist-package/
+          git rev-parse HEAD > dist-package/revision.txt
+          zip -qr tasktracker-capacity.zip dist-package
+          sha256sum tasktracker-capacity.zip > tasktracker-capacity.zip.sha256
+        '''
+        archiveArtifacts artifacts: 'tasktracker-capacity.zip,tasktracker-capacity.zip.sha256,dist-package/revision.txt', fingerprint: true
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ export const routes: Routes = [
         path: 'incidents',
         loadComponent: () => import('./components/incidents/incidents.component').then(m => m.IncidentsComponent)
       },
+      ...(!kovaInstance ? [{ path: 'capacity', loadComponent: () => import('./components/capacity/capacity.component').then(m => m.CapacityComponent) }] : []),
       { path: 'overtime', loadComponent: () => import('./components/overtime/overtime.component').then(m => m.OvertimeComponent) },
       {
         path: 'team',

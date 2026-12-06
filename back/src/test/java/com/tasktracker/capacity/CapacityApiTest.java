@@ -1,0 +1,110 @@
+package com.tasktracker.capacity;
+
+import com.tasktracker.model.Project;
+import com.tasktracker.model.TeamMember;
+import com.tasktracker.repository.ProjectRepository;
+import com.tasktracker.repository.TeamMemberRepository;
+import com.tasktracker.security.AuthTestSupport;
+import java.io.ByteArrayInputStream;
+import java.time.LocalDate;
+import java.util.*;
+import javax.sql.DataSource;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:capacity;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "spring.datasource.driver-class-name=org.h2.Driver","spring.datasource.username=sa","spring.datasource.password=",
+    "spring.jpa.hibernate.ddl-auto=create-drop","spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect","spring.jpa.show-sql=false"})
+@AutoConfigureMockMvc
+class CapacityApiTest extends AuthTestSupport {
+    @Autowired DataSource source;
+    @Autowired CapacityService service;
+    @Autowired MockMvc mvc;
+    @Autowired ProjectRepository projects;
+    @Autowired TeamMemberRepository team;
+    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("deploy/capacity-v1.sql")).execute(source);}
+    long member(String name){return team.save(TeamMember.builder().name(name).email(name.toLowerCase()+"@example.test").build()).getId();}
+    long project(String name){return projects.save(Project.builder().name(name).build()).getId();}
+    LocalDate d(String s){return LocalDate.parse(s);}
+    CapacityService.RuleEdit r(long p,int pct){return new CapacityService.RuleEdit(p,pct);}
+
+    @Test void scheduleCopyKeepsExceptionsAndUsesNewWeekHolidaysAndLeave(){
+        long a=member("CapAlex"),p=project("Cap A"),q=project("Cap B");
+        LocalDate prior=d("2027-06-14"),target=d("2027-06-21");
+        service.setRules(a,prior,"WEEK",List.of(r(p,75)));
+        service.setRules(a,prior.plusDays(2),"DAY",List.of(r(p,0),r(q,100)));
+        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(2),target.plusDays(2),"PERMISO",0,240));
+        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(4),target.plusDays(4),"LICENCIA",0,1440));
+        service.setRules(a,target.plusDays(3),"DAY",List.of(r(p,50),r(q,25)));
+        var preview=service.copy(target,a,false).getFirst();
+        assertEquals(900,preview.minutes()); assertEquals(4,preview.daysUnavailable());
+        assertTrue(service.rules(target,target).isEmpty());
+        assertFalse(service.copy(target,a,true).getFirst().alreadyPlanned());
+        assertTrue(service.copy(target,a,true).getFirst().alreadyPlanned());
+        var week=service.board(target,target.plusDays(6),a).people().getFirst().days();
+        assertEquals(0,week.get(0).available());
+        assertEquals(360,week.get(1).assigned());
+        assertEquals(180,week.get(2).assigned());
+        assertEquals(50,week.get(3).allocations().get(0).percent());
+        assertTrue(week.get(2).allocations().stream().noneMatch(x->x.projectId()==q));
+        assertEquals(0,week.get(4).assigned());
+        assertEquals(2,week.get(3).allocations().size());
+    }
+    @Test void forecastDistributesLastRemainderAndNeverInventsCapacity(){
+        long a=member("ForecastAlex"),b=member("ForecastDani"),p=project("Forecast project");
+        LocalDate starts=d("2027-01-04");
+        service.setProject(p,new CapacityService.ProjectPlan(6000,starts));
+        for(int n=0;n<2;n++){
+            service.setRules(a,starts.plusWeeks(n),"WEEK",List.of(r(p,75)));
+            service.setRules(b,starts.plusWeeks(n),"WEEK",List.of(r(p,100)));
+        }
+        var f=service.forecast(p,starts,starts.plusWeeks(2));
+        assertEquals(6000,f.planned());assertEquals(0,f.remaining());
+        assertEquals(d("2027-01-13"),f.finish());
+        assertEquals(2571,f.contributions().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().forecastMinutes());
+        assertEquals(3429,f.contributions().stream().filter(x->x.memberId()==b).findFirst().orElseThrow().forecastMinutes());
+    }
+    @Test void fourExportsRequireSessionAndDailyHasAnActualDateCellForEveryDay() throws Exception {
+        long a=member("ExcelSample"),p=project("Excel Project");
+        mvc.perform(get("/api/capacity/excel/daily?year=2028")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/capacity/project/"+p).with(owner()).contentType("application/json")
+            .content("{\"effortMinutes\":6000,\"startsOn\":\"2028-01-03\"}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/capacity/project/"+p).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"effortMinutes\":6000,\"startsOn\":\"2028-01-03\"}")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/capacity/people/"+a+"/assignments").with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"date\":\"2028-01-03\",\"basis\":\"WEEK\",\"projects\":[{\"projectId\":"+p+",\"percent\":75}]}"))
+            .andExpect(status().isNoContent());
+        for(String v:List.of("daily","monthly","project","annual")){
+            var bytes=mvc.perform(get("/api/capacity/excel/"+v+"?year=2028&month=1&projectId="+p+"&week=2028-01-03&memberId="+a).with(owner()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+                .andReturn().getResponse().getContentAsByteArray();
+            try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))){
+                assertNotNull(wb.getSheetAt(0).getRow(0));
+                if(v.equals("daily")){
+                    var first=wb.getSheetAt(0).getRow(0);
+                    assertEquals(367,first.getLastCellNum());
+                    assertTrue(DateUtil.isCellDateFormatted(first.getCell(60)));
+                    assertEquals(d("2028-02-29"),first.getCell(60).getLocalDateTimeCellValue().toLocalDate());
+                    assertEquals(d("2028-12-31"),first.getCell(366).getLocalDateTimeCellValue().toLocalDate());
+                    assertEquals(6.0,wb.getSheetAt(0).getRow(1).getCell(3).getNumericCellValue());
+                    assertNotNull(wb.getSheet("Detalle diario"));
+                }
+            }
+        }
+    }
+    @Test void overlappingAbsencesAreNotCountedTwice(){
+        assertEquals(300,CapacityMath.unavailable(480,List.of(new CapacityMath.Span(30,240),new CapacityMath.Span(120,330))));
+        assertEquals(1,Arrays.stream(CapacityMath.assignmentMinutes(1,new int[]{50,50})).sum());
+    }
+}
