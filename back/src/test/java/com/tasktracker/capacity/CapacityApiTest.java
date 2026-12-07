@@ -159,6 +159,8 @@ class CapacityApiTest extends AuthTestSupport {
         service.removeDays(a,p,d("2027-08-16"),d("2027-08-20"));
         assertTrue(service.ranges(monday,d("2027-08-31")).stream().filter(r->r.memberId()==a).allMatch(r->!r.endsOn().isAfter(d("2027-08-08"))));
         service.addAbsence(new CapacityService.Absence(0,a,monday,d("2027-08-06"),"VACACIONES",0,1440));
+        assertTrue(service.allAbsences().size()>=service.absences(monday,friday).size());
+        mvc.perform(get("/api/capacity/absences").with(owner())).andExpect(status().isOk());
         long id=service.absences(monday,friday).stream().filter(x->x.memberId()==a).findFirst().orElseThrow().id();
         mvc.perform(delete("/api/capacity/absences/"+id+"/days?from=2027-08-04&to=2027-08-04").with(owner()).with(csrf())).andExpect(status().isNoContent());
         var leave=service.absences(monday,friday).stream().filter(x->x.memberId()==a).map(x->x.startsOn()+"/"+x.endsOn()+" "+x.kind()).sorted().toList();

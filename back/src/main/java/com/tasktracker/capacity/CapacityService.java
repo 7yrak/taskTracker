@@ -141,6 +141,12 @@ public class CapacityService {
           ON p.id=c.project_id ORDER BY p.name,p.id
           """,(r,i)->new Project(r.getLong(1),r.getString(2),r.getObject(3,Integer.class),r.getObject(4,LocalDate.class),"CLOSED".equals(r.getString(5))));
     }
+    /** Registro completo de ausencias, sin límite de fechas. */
+    public List<Absence> allAbsences(){
+        return db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute FROM capacity_absence ORDER BY starts_on DESC,id DESC",
+            (r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),
+                r.getString(5),r.getInt(6),r.getInt(7)));
+    }
     public List<Absence> absences(LocalDate start,LocalDate end){
         validateRange(start,end,366);
         return db.query("""

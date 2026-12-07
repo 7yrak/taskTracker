@@ -22,7 +22,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CdkDragDrop, moveItemInArray, transferArrayItem, CdkDropList, CdkDrag, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { ReportPdf } from '../../shared/report-pdf';
 import { TaskService, ImportResult } from '../../services/task.service';
-import { TaskFilterService, TaskViewPreset, PersistedSortState } from '../../services/task-filter.service';
+import { TaskFilterService, TaskViewPreset, PersistedSortState, defaultStatusFilter } from '../../services/task-filter.service';
 import { ProjectService } from '../../services/project.service';
 import { MemberService } from '../../services/member.service';
 import { Task, TaskNode, TaskStatus, TaskPriority, TaskRequest, STATUS_LABELS, PRIORITY_LABELS } from '../../models/task.model';
@@ -798,7 +798,7 @@ export class TasksComponent implements AfterViewInit {
   applyFilter() { this.buildAndFilter(); }
 
   clearFilters() {
-    this.filterStatus.set(TASK_STATUSES);
+    this.filterStatus.set(defaultStatusFilter());
     this.filterPriority.set(TASK_PRIORITIES);
     this.filterProject.set(this.activeProjects().map(p => p.id));
     this.filterAssignee.set(this.members().map(m => m.id));

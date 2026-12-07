@@ -115,7 +115,7 @@ export class CapacityComponent {
                 this.overview.set(o);
                 if(this.view==='availability')return;
             }
-            if(this.view==='absences'){this.absenceStart=this.absenceStart||this.now();this.absenceEnd=this.absenceEnd||this.absenceStart;this.holidayList=await firstValueFrom(this.http.get<typeof this.holidayList>(this.api+'/holidays',{params:{year:this.year}}));await this.readAbsences();return;}
+            if(this.view==='absences'){this.absenceStart=this.absenceStart||this.now();this.absenceEnd=this.absenceEnd||this.absenceStart;this.holidayList=await firstValueFrom(this.http.get<typeof this.holidayList>(this.api+'/holidays',{params:{year:this.now().slice(0,4)}}));await this.readAbsences();return;}
             const [from,to]=this.range();
             let params=new HttpParams().set('from',from).set('to',to);
             if(this.memberFilter)params=params.set('memberId',this.memberFilter);
@@ -324,8 +324,8 @@ export class CapacityComponent {
         void this.openRange(m,from,from).then(()=>{this.mode='absence';this.cdr.markForCheck();});
     }
     private async readAbsences(){
-        // La vista de ausencias muestra el año elegido; el panel lateral, el entorno de la fecha seleccionada.
-        const params=this.view==='absences'?{from:this.year+'-01-01',to:this.year+'-12-31'}
+        // La vista de ausencias muestra el registro completo; el panel lateral, el entorno de la fecha seleccionada.
+        const params:Record<string,string>=this.view==='absences'?{}
             :{from:this.add(this.rangeFrom||this.now(),-90),to:this.add(this.rangeFrom||this.now(),270)};
         try{
             this.absences=await firstValueFrom(this.http.get<AbsenceRow[]>(this.api+'/absences',{params}));
@@ -402,7 +402,7 @@ export class CapacityComponent {
     }
     private fileName(){
         const suffix=this.view==='project'?this.projectName(this.project).normalize('NFD').replace(/[^a-zA-Z0-9]+/g,'-').toLowerCase()
-            :this.view==='monthly'?this.year+'-'+String(this.month).padStart(2,'0'):this.view==='daily'||this.view==='availability'?this.now():String(this.year);
+            :this.view==='monthly'?this.year+'-'+String(this.month).padStart(2,'0'):this.view==='daily'||this.view==='availability'||this.view==='absences'?this.now():String(this.year);
         return 'tasktracker-capacidad-'+{daily:'calendario',availability:'disponibilidad',absences:'ausencias',project:'proyecto',monthly:'mensual',annual:'anual'}[this.view]+'-'+suffix;
     }
     exportPdf(){
@@ -426,7 +426,7 @@ export class CapacityComponent {
             return r.finish();
         }
         if(this.view==='absences'){
-            const r=new ReportPdf('Capacidad · Vacaciones y ausencias','Año '+this.year);
+            const r=new ReportPdf('Capacidad · Vacaciones y ausencias','Registro completo');
             r.table('Ausencias',['Persona','Tipo','Desde','Hasta','Duración'],this.absences.map(a=>[this.memberName(a.memberId),this.kindName(a.kind),this.fmt(a.startsOn),this.fmt(a.endsOn),this.spanName(a)]));
             r.table('Feriados',['Fecha','Feriado'],this.holidayList.map(h=>[this.fmt(h.date),h.label]));
             return r.finish();

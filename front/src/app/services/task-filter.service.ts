@@ -1,4 +1,5 @@
 import { Injectable, effect, signal } from '@angular/core';
+import { TASK_STATUSES } from '../shared/task-ui-utils';
 
 export type PersistedSortState = { active: string; direction: 'asc' | 'desc' | '' };
 
@@ -11,10 +12,13 @@ interface SavedTaskFilters {
   sortState?: PersistedSortState[];
 }
 
+/** Las completadas no se muestran hasta que se marquen a mano. */
+export const defaultStatusFilter = () => TASK_STATUSES.filter(status => status !== 'DONE');
+
 @Injectable({ providedIn: 'root' })
 export class TaskFilterService {
   readonly filterProject  = signal<number[]>(this.load('filterProject', []));
-  readonly filterStatus    = signal<string[]>(this.load('filterStatus', ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'BLOCKED', 'STOPPED']));
+  readonly filterStatus    = signal<string[]>(this.load('filterStatus.v2', defaultStatusFilter()));
   readonly filterPriority  = signal<string[]>(this.load('filterPriority', ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']));
   readonly filterAssignee  = signal<number[]>(this.load('filterAssignee', []));
 
@@ -26,7 +30,7 @@ export class TaskFilterService {
       this.writeJson('tasks.filterProject', this.filterProject());
     });
     effect(() => {
-      this.writeJson('tasks.filterStatus', this.filterStatus());
+      this.writeJson('tasks.filterStatus.v2', this.filterStatus());
     });
     effect(() => {
       this.writeJson('tasks.filterPriority', this.filterPriority());
@@ -61,7 +65,7 @@ export class TaskFilterService {
     this.writeJson('tasks.sortState', sortState);
   }
 
-  private load<T>(key: keyof Pick<SavedTaskFilters, 'filterProject' | 'filterStatus' | 'filterPriority' | 'filterAssignee'>, fallback: T): T {
+  private load<T>(key: keyof Pick<SavedTaskFilters, 'filterProject' | 'filterPriority' | 'filterAssignee'> | 'filterStatus.v2', fallback: T): T {
     return this.readJson<T>(`tasks.${String(key)}`) ?? fallback;
   }
 

@@ -62,7 +62,9 @@ public class CapacityController {
     @PostMapping("/roster/{memberId}") public ResponseEntity<Void> addPerson(@PathVariable long memberId){service.addToRoster(memberId);return ResponseEntity.noContent().build();}
     @DeleteMapping("/roster/{memberId}") public ResponseEntity<Void> removePerson(@PathVariable long memberId){service.removeFromRoster(memberId);return ResponseEntity.noContent().build();}
     @PostMapping("/copy-week") public List<CapacityService.CopyItem> copy(@RequestBody Copy p){return service.copy(p.week(),p.memberId(),p.confirm());}
-    @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam LocalDate from,@RequestParam LocalDate to){return service.absences(from,to);}
+    @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to){
+        return from==null&&to==null?service.allAbsences():service.absences(from,to);
+    }
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
     @DeleteMapping("/absences/{id}/days") public ResponseEntity<Void> removeAbsenceDays(@PathVariable long id,@RequestParam LocalDate from,@RequestParam LocalDate to){
         service.removeAbsenceDays(id,from,to);return ResponseEntity.noContent().build();
@@ -90,7 +92,7 @@ public class CapacityController {
         }else if("availability".equals(view)){
             result=excel.availability(service.overview());
         }else if("absences".equals(view)){
-            var all=service.absences(LocalDate.of(year,1,1),LocalDate.of(year,12,31)).stream().filter(a->memberId==null||a.memberId()==memberId).toList();
+            var all=service.allAbsences().stream().filter(a->memberId==null||a.memberId()==memberId).toList();
             result=excel.absenceList(all,service.members(),service.absenceLabels(),service.holidays(year));
         }else{
             LocalDate start=LocalDate.of(year,1,1), end=start.plusYears(1).minusDays(1);
