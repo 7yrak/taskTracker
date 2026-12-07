@@ -1,0 +1,2 @@
+/** Región laboral: define qué feriados regionales aplican. */
+export const REGIONS: string[][] = [['CL','Solo nacionales'],['CL-AP','Arica y Parinacota'],['CL-TA','Tarapacá'],['CL-AN','Antofagasta'],['CL-AT','Atacama'],['CL-CO','Coquimbo'],['CL-VS','Valparaíso'],['CL-RM','Metropolitana'],['CL-LI','O’Higgins'],['CL-ML','Maule'],['CL-NB','Ñuble'],['CL-BI','Biobío'],['CL-AR','Araucanía'],['CL-LR','Los Ríos'],['CL-LL','Los Lagos'],['CL-AI','Aysén'],['CL-MA','Magallanes']];

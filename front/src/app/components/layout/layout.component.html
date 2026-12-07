@@ -23,6 +23,12 @@
         <a mat-button href="/kova/portal">KOVA</a>
         <button mat-button (click)="logout()">Cerrar sesión</button>
       }
+      @if (!kova.pilot) {
+        <a mat-icon-button class="theme-toggle" routerLink="/settings" routerLinkActive="active-link"
+           aria-label="Configuración" matTooltip="Configuración">
+          <mat-icon>settings</mat-icon>
+        </a>
+      }
       <button mat-icon-button
               class="theme-toggle"
               type="button"
@@ -48,6 +54,8 @@
   </header>
 
   <main class="content-area" [class.tasks-route]="isTasksRoute()" [class.overtime-route]="isOvertimeRoute()">
-    <router-outlet />
+    @if (catalogs.ready()) {
+      <router-outlet />
+    }
   </main>
 </div>

@@ -1,3 +1,4 @@
+import { CatalogService } from '../../services/catalog.service';
 import { Component, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Auth } from '../../core/auth';
@@ -26,6 +27,7 @@ export class LayoutComponent {
   theme = inject(ThemeService);
   readonly auth = inject(Auth);
   readonly kova = inject(KovaAuth);
+  readonly catalogs = inject(CatalogService);
   private router = inject(Router);
 
   get initial(): string {
@@ -47,6 +49,11 @@ export class LayoutComponent {
     { label: 'Equipo',        icon: 'group',         route: '/team' },
     { label: 'Recordatorios', icon: 'notifications', route: '/reminders' }
   ];
+
+  constructor() {
+    if (this.kova.pilot) this.catalogs.ready.set(true);
+    else void this.catalogs.load();
+  }
 
   isTasksRoute(): boolean {
     return this.router.url.includes('/tasks');

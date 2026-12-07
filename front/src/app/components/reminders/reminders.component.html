@@ -28,10 +28,7 @@
           @if (isEditing(r)) {
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="inline-cell-field">
               <mat-select [formControl]="editForm.controls.status">
-                <mat-option value="PENDING">Pendiente</mat-option>
-                <mat-option value="IN_PROGRESS">En Progreso</mat-option>
-                <mat-option value="COMPLETED">Completado</mat-option>
-                <mat-option value="OVERDUE">Vencido</mat-option>
+                @for (s of statuses; track s) {<mat-option [value]="s">{{ statusLabels[s] }}</mat-option>}
               </mat-select>
             </mat-form-field>
           } @else {

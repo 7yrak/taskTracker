@@ -1,3 +1,5 @@
+import { MatSelectModule } from '@angular/material/select';
+import { ROLES } from '../../../services/catalog.service';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -11,7 +13,7 @@ import { Member } from '../../../models/member.model';
   selector: 'app-member-dialog',
   imports: [
     CommonModule, ReactiveFormsModule,
-    MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule
+    MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSelectModule
   ],
   template: `
     <h2 mat-dialog-title>{{ data ? 'Editar miembro' : 'Nuevo miembro' }}</h2>
@@ -38,7 +40,15 @@ import { Member } from '../../../models/member.model';
 
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Rol</mat-label>
-          <input matInput formControlName="role" placeholder="ej: Backend Dev, Frontend Dev, QA..." />
+          @if (roles.length) {
+            <mat-select formControlName="role">
+              <mat-option value="">Sin rol</mat-option>
+              @for (r of roles; track r) {<mat-option [value]="r">{{ r }}</mat-option>}
+              @if (previousRole && !roles.includes(previousRole)) {<mat-option [value]="previousRole">{{ previousRole }}</mat-option>}
+            </mat-select>
+          } @else {
+            <input matInput formControlName="role" placeholder="ej: Backend Dev, Frontend Dev, QA..." />
+          }
         </mat-form-field>
       </form>
     </mat-dialog-content>
@@ -58,6 +68,9 @@ export class MemberDialogComponent implements OnInit {
   data: Member | null = inject(MAT_DIALOG_DATA);
   private ref = inject(MatDialogRef<MemberDialogComponent>);
   private fb = inject(FormBuilder);
+  readonly roles = ROLES;
+  /** Rol que la persona ya tenía, por si hoy está oculto en el mantenedor. */
+  readonly previousRole = this.data?.role ?? '';
 
   form = this.fb.group({
     name: ['', Validators.required],

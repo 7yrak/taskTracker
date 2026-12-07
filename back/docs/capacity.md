@@ -11,9 +11,21 @@ Capacidad es un módulo de la instancia local de un propietario. No habilita rut
 - **Mensual / Ver año:** horas disponibles, asignadas, libres y sobrecarga. Las horas libres en un día no compensan automáticamente sobrecargas de otro.
 - **Excel:** las cuatro vistas exportan XLSX. La hoja diaria tiene una columna de Excel con fecha nativa por día del año, más el nombre de la persona; el detalle incluye proyecto, porcentaje y horas. Los años bisiestos incluyen el 29 de febrero.
 
+## Configuración (mantenedores)
+
+La pantalla **Configuración** (`/settings`, API `/api/catalogs`, migración `V4__configuracion.sql`) edita los estados y selectores del sistema. No existe en las instancias KOVA, que usan los valores de fábrica.
+
+| Lista | Qué se puede hacer |
+|---|---|
+| Tipos de ausencia, roles del equipo | Agregar, renombrar, ordenar, ocultar y borrar (si no están en uso) |
+| Estados de proyecto, tarea y recordatorio; prioridades; ambientes; tipos de evidencia | Renombrar, ordenar y ocultar (si no están en uso y el sistema no depende del valor) |
+| Estados de incidente | Renombrar y ordenar |
+
+Los valores con lógica asociada no se agregan: un estado nuevo necesita definir qué hace. También se administran ahí la jornada base, los feriados excepcionales y las horas por proyecto. Los Excel de tareas e incidentes generados en el servidor siguen usando los nombres originales.
+
 ## Calendario y disponibilidad
 
-La jornada por defecto son **42 h semanales** (8 h 24 min de lunes a viernes) y es editable **por persona y día de la semana**. No es una configuración legal ni laboral del usuario. Se restan vacaciones, licencias médicas, días administrativos y permisos/salidas. La planilla muestra disponibilidad, no diagnósticos. Los tramos coincidentes se unen para no descontarlos dos veces.
+La jornada base parte en **42 h semanales** (8 h 24 min de lunes a viernes), se cambia en Configuración y es editable **por persona y día de la semana**. No es una configuración legal ni laboral del usuario. Se restan vacaciones, licencias médicas, días administrativos y permisos/salidas. La planilla muestra disponibilidad, no diagnósticos. Los tramos coincidentes se unen para no descontarlos dos veces.
 
 Los feriados de Chile se **calculan solos** para cualquier año desde 2023 (`ChileHolidays`): fijos, Semana Santa, Pueblos Indígenas (solsticio), traslados a lunes, Iglesias Evangélicas, interferiados de enero y septiembre, y los regionales de Arica y Magallanes según la región laboral de la persona. Los que se decretan caso a caso (elecciones u otros) se agregan en **Jornada → Agregar feriado complementario**.
 
@@ -21,6 +33,6 @@ Los feriados de Chile se **calculan solos** para cualquier año desde 2023 (`Chi
 
 Antes de integrar a la rama que despliega, compila y ejecuta pruebas sobre la revisión exacta, con PostgreSQL desechable en el ensayo de aceptación. `Jenkinsfile.capacity-check` es solo de validación y empaquetado. Ejecuta `mvn -B verify` en `back/` y `npm ci && node --test tests/*.test.cjs && npm run build -- --base-href=/tasktracker/` en `front/`.
 
-El esquema vive en la migraciones Flyway `src/main/resources/db/migration/V2__capacidad.sql` y `V3__capacidad_personas.sql` (todo es `CREATE TABLE IF NOT EXISTS`, aditivo e idempotente; sirve para bases que ya tenían Capacidad aplicada a mano y para las que no). Al arrancar, la aplicación toma la base existente como línea base V1 y aplica solo V2. Requiere que el usuario de la aplicación pueda crear tablas en `public` y referenciar `projects` y `team_members`; si no puede, arranca con `TASKTRACKER_FLYWAY=false` y aplica ese mismo archivo con un rol autorizado. Las instancias KOVA (perfil `kova`) no ejecutan migraciones. Conserva una copia verificada del esquema y los datos, así como el JAR y frontend anteriores.
+El esquema vive en la migraciones Flyway `src/main/resources/db/migration/V2__capacidad.sql`, `V3__capacidad_personas.sql` y `V4__configuracion.sql` (todo es aditivo e idempotente; sirve para bases que ya tenían Capacidad aplicada a mano y para las que no). Al arrancar, la aplicación toma la base existente como línea base V1 y aplica las siguientes. Requiere que el usuario de la aplicación pueda crear tablas en `public` y referenciar `projects` y `team_members`; si no puede, arranca con `TASKTRACKER_FLYWAY=false` y aplica ese mismo archivo con un rol autorizado. Las instancias KOVA (perfil `kova`) no ejecutan migraciones. Conserva una copia verificada del esquema y los datos, así como el JAR y frontend anteriores.
 
 Después de desplegar, prueba ingreso, carga de Equipo y Proyectos existentes, navegación a Capacidad, edición de una semana y exportación. La reversión de aplicación restaura el JAR y frontend previos sin borrar las tablas aditivas si se usaron. No borres las tablas para revertir una regresión de aplicación.

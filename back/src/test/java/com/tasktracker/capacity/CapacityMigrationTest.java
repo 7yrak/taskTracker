@@ -15,7 +15,7 @@ class CapacityMigrationTest {
     private void base(String db,boolean withV1) throws SQLException {
         try(var c=DriverManager.getConnection(URL.formatted(db),"sa","");var s=c.createStatement()){
             s.execute("CREATE TABLE projects(id bigint PRIMARY KEY)");
-            s.execute("CREATE TABLE team_members(id bigint PRIMARY KEY)");
+            s.execute("CREATE TABLE team_members(id bigint PRIMARY KEY,role varchar(255))");
             if(withV1)s.execute("CREATE TABLE capacity_rule(member_id bigint,project_id bigint,effective_date date,basis varchar(4),percentage integer)");
         }
     }
@@ -24,13 +24,13 @@ class CapacityMigrationTest {
     }
     @Test void addsCapacityRangeOnADatabaseThatAlreadyHadAPartialCapacitySchema() throws Exception {
         base("mig_existing",true);
-        assertEquals(2,flyway("mig_existing").migrate().migrationsExecuted);
+        assertEquals(3,flyway("mig_existing").migrate().migrationsExecuted);
         assertTrue(exists("mig_existing","capacity_range"));
         assertEquals(0,flyway("mig_existing").migrate().migrationsExecuted);
     }
     @Test void createsEveryCapacityTableOnADatabaseWithoutThem() throws Exception {
         base("mig_fresh",false);
         flyway("mig_fresh").migrate();
-        for(var t:new String[]{"capacity_project","capacity_member","capacity_close","capacity_absence","capacity_rule","capacity_range","capacity_roster"})assertTrue(exists("mig_fresh",t),t);
+        for(var t:new String[]{"capacity_project","capacity_member","capacity_close","capacity_absence","capacity_rule","capacity_range","capacity_roster","catalog_option","capacity_default_week"})assertTrue(exists("mig_fresh",t),t);
     }
 }

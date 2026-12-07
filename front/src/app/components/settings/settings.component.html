@@ -1,0 +1,127 @@
+<main class="settings">
+  <h1>Configuración</h1>
+  <div class="layout">
+    <nav aria-label="Mantenedores">
+      @for (group of sections; track group.group) {
+        <p class="group">{{ group.group }}</p>
+        @for (s of group.items; track s.id) {
+          <button type="button" [class.selected]="section().id === s.id" (click)="open(s)">{{ s.title }}</button>
+        }
+      }
+    </nav>
+
+    <section class="panel">
+      <h2>{{ section().title }}</h2>
+      <p class="hint">{{ section().hint }}</p>
+      @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+      @if (message()) { <p role="status" class="notice">{{ message() }}</p> }
+
+      @if (isCatalog()) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Orden</th>
+                @if (section().color) { <th>Color</th> }
+                @if (section().letter) { <th>Letra</th> }
+                <th>Nombre</th><th>Se muestra</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.code; let i = $index; let first = $first; let last = $last) {
+                <tr>
+                  <td class="order">
+                    <button type="button" (click)="move(i, -1)" [disabled]="busy() || first" aria-label="Subir">↑</button>
+                    <button type="button" (click)="move(i, 1)" [disabled]="busy() || last" aria-label="Bajar">↓</button>
+                  </td>
+                  @if (section().color) { <td><input type="color" [(ngModel)]="row.color" aria-label="Color"></td> }
+                  @if (section().letter) { <td><input class="letter" maxlength="2" [(ngModel)]="row.letter" aria-label="Letra"></td> }
+                  <td><input class="name" maxlength="80" [(ngModel)]="row.label" aria-label="Nombre"></td>
+                  <td><input type="checkbox" [checked]="row.active" (change)="toggle(row, $any($event.target).checked)" [disabled]="busy()" aria-label="Se muestra"></td>
+                  <td class="actions">
+                    <button type="button" (click)="save(row)" [disabled]="busy()">Guardar</button>
+                    @if (section().open) { <button type="button" (click)="remove(row)" [disabled]="busy()">Borrar</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6">{{ busy() ? 'Cargando…' : 'Sin opciones todavía.' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (section().open) {
+          <div class="add">
+            @if (section().color) { <label>Color <input type="color" [(ngModel)]="draft.color"></label> }
+            @if (section().letter) { <label>Letra <input class="letter" maxlength="2" [(ngModel)]="draft.letter"></label> }
+            <label>Nueva opción <input class="name" maxlength="60" [(ngModel)]="draft.label" (keyup.enter)="add()"></label>
+            <button type="button" class="primary" (click)="add()" [disabled]="busy() || !draft.label.trim()">Agregar</button>
+          </div>
+        }
+      }
+
+      @if (section().id === 'week') {
+        <div class="add">
+          @for (d of days; track d; let i = $index) {
+            <label>{{ d }} <input class="hours" type="number" min="0" max="24" step="0.1" [(ngModel)]="week[i]"></label>
+          }
+        </div>
+        <p><strong>Total semanal: {{ weekTotal() }} h</strong></p>
+        <button type="button" class="primary" (click)="saveWeek()" [disabled]="busy() || !week.length">Guardar jornada base</button>
+      }
+
+      @if (section().id === 'holidays') {
+        <div class="add">
+          <label>Fecha <input type="date" [(ngModel)]="holiday.date"></label>
+          <label>Nombre <input class="name" maxlength="80" [(ngModel)]="holiday.label"></label>
+          <label>Ámbito
+            <select [(ngModel)]="holiday.region">
+              @for (r of regions; track r[0]) { <option [value]="r[0]">{{ regionName(r[0]) }}</option> }
+            </select>
+          </label>
+          <button type="button" class="primary" (click)="addHoliday()" [disabled]="busy() || !holiday.date || !holiday.label.trim()">Agregar</button>
+        </div>
+        <div class="add">
+          <label>Año <input class="hours" type="number" min="2023" max="2099" [(ngModel)]="year" (change)="reloadHolidays()"></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Nombre</th><th>Ámbito</th><th></th></tr></thead>
+            <tbody>
+              @for (h of holidays; track h.date + h.region) {
+                <tr>
+                  <td>{{ h.date }}</td><td>{{ h.label }}</td><td>{{ regionName(h.region) }}</td>
+                  <td><button type="button" (click)="removeHoliday(h)" [disabled]="busy()">Borrar</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4">No hay feriados excepcionales en {{ year }}.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (section().id === 'hours') {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Proyecto</th><th>Horas totales</th><th>Inicio</th><th></th></tr></thead>
+            <tbody>
+              @for (p of projects; track p.id) {
+                <tr>
+                  <td>{{ p.name }}</td>
+                  <td><input class="hours" type="number" min="0" step="0.5" [(ngModel)]="p.hours" aria-label="Horas totales"></td>
+                  <td><input type="date" [(ngModel)]="p.startsOn" aria-label="Inicio"></td>
+                  <td class="actions">
+                    <button type="button" (click)="saveHours(p)" [disabled]="busy()">Guardar</button>
+                    @if (p.saved) { <button type="button" (click)="clearHours(p)" [disabled]="busy()">Quitar</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4">Aún no hay proyectos.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</main>

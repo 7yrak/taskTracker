@@ -1,3 +1,4 @@
+import { REMINDER_STATUSES, REMINDER_STATUS_LABELS } from '../../services/catalog.service';
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
@@ -26,6 +27,8 @@ import { ReminderDialogComponent } from './reminder-dialog.component';
   styleUrl: './reminders.component.scss'
 })
 export class RemindersComponent {
+  readonly statuses = REMINDER_STATUSES;
+  readonly statusLabels = REMINDER_STATUS_LABELS;
   private reminderService = inject(ReminderService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
@@ -153,12 +156,7 @@ export class RemindersComponent {
   }
 
   getStatusLabel(status: string) {
-    const labels: Record<string, string> = {
-      'PENDING': 'Pendiente',
-      'IN_PROGRESS': 'En Progreso',
-      'COMPLETED': 'Completado',
-      'OVERDUE': 'Vencido'
-    };
+    const labels: Record<string, string> = REMINDER_STATUS_LABELS;
     return labels[status] || status;
   }
 

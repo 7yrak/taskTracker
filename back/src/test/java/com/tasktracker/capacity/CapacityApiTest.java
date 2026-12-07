@@ -33,7 +33,7 @@ class CapacityApiTest extends AuthTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ProjectRepository projects;
     @Autowired TeamMemberRepository team;
-    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql")).execute(source);}
+    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql"),new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql")).execute(source);}
     long member(String name){return team.save(TeamMember.builder().name(name).email(name.toLowerCase()+"@example.test").build()).getId();}
     long project(String name){return projects.save(Project.builder().name(name).build()).getId();}
     LocalDate d(String s){return LocalDate.parse(s);}
@@ -138,7 +138,7 @@ class CapacityApiTest extends AuthTestSupport {
         assertTrue(row.backOn().isAfter(last));assertEquals(row.backOn(),row.freeFrom());
         assertEquals(1,row.upcoming().size());
         var person=service.board(today,last,a).people().getFirst();
-        assertTrue(CapacityExcel.absences(person.member(),person.days()).startsWith("Vacaciones "));
+        assertTrue(CapacityExcel.absences(person.member(),person.days(),service.absenceLabels()).startsWith("Vacaciones "));
         var bytes=mvc.perform(get("/api/capacity/excel/monthly?year="+today.getYear()+"&month="+today.getMonthValue()+"&memberId="+a).with(owner()))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))){

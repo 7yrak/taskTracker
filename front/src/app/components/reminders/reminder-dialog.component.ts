@@ -1,3 +1,4 @@
+import { REMINDER_STATUSES, REMINDER_STATUS_LABELS } from '../../services/catalog.service';
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -41,10 +42,7 @@ import { SpanishDateAdapter } from '../../core/spanish-date-adapter';
         <mat-form-field appearance="outline" style="flex: 1;">
           <mat-label>Estado</mat-label>
           <mat-select [(ngModel)]="form.status">
-            <mat-option value="PENDING">Pendiente</mat-option>
-            <mat-option value="IN_PROGRESS">En Progreso</mat-option>
-            <mat-option value="COMPLETED">Completado</mat-option>
-            <mat-option value="OVERDUE">Vencido</mat-option>
+            @for (s of statuses; track s) {<mat-option [value]="s">{{ statusLabels[s] }}</mat-option>}
           </mat-select>
         </mat-form-field>
       </div>
@@ -93,6 +91,8 @@ import { SpanishDateAdapter } from '../../core/spanish-date-adapter';
   `
 })
 export class ReminderDialogComponent {
+  readonly statuses = REMINDER_STATUSES;
+  readonly statusLabels = REMINDER_STATUS_LABELS;
   data = inject(MAT_DIALOG_DATA);
   private reminderService = inject(ReminderService);
   private dialogRef = inject(MatDialogRef<ReminderDialogComponent>);

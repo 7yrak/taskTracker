@@ -1,3 +1,4 @@
+import { TASK_PRIORITIES, TASK_STATUSES } from '../../../shared/task-ui-utils';
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators, FormControl } from '@angular/forms';
@@ -83,22 +84,14 @@ export interface TaskDialogData {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Estado</mat-label>
             <mat-select formControlName="status">
-              <mat-option value="TODO">Pendiente</mat-option>
-              <mat-option value="IN_PROGRESS">En progreso</mat-option>
-              <mat-option value="IN_REVIEW">En revisión</mat-option>
-              <mat-option value="DONE">Completada</mat-option>
-              <mat-option value="BLOCKED">Bloqueada</mat-option>
-              <mat-option value="STOPPED">Detenido</mat-option>
+              @for (s of statuses; track s) {<mat-option [value]="s">{{ statusLabels[s] }}</mat-option>}
             </mat-select>
           </mat-form-field>
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Prioridad</mat-label>
             <mat-select formControlName="priority">
-              <mat-option value="LOW">Baja</mat-option>
-              <mat-option value="MEDIUM">Media</mat-option>
-              <mat-option value="HIGH">Alta</mat-option>
-              <mat-option value="CRITICAL">Crítica</mat-option>
+              @for (p of priorities; track p) {<mat-option [value]="p">{{ priorityLabels[p] }}</mat-option>}
             </mat-select>
           </mat-form-field>
 
@@ -328,6 +321,10 @@ export interface TaskDialogData {
   `]
 })
 export class TaskDialogComponent implements OnInit, OnDestroy {
+  readonly statuses = TASK_STATUSES;
+  readonly priorities = TASK_PRIORITIES;
+  readonly statusLabels: Record<string, string> = STATUS_LABELS;
+  readonly priorityLabels: Record<string, string> = PRIORITY_LABELS;
   data: TaskDialogData = inject(MAT_DIALOG_DATA);
   private ref = inject(MatDialogRef<TaskDialogComponent>);
   private fb = inject(FormBuilder);

@@ -23,11 +23,11 @@ public class CapacityExcel {
         return new Totals(available,assigned,free,overload,text);
     }
     /** Días y horas de ausencia por tipo, p. ej. "Vacaciones 5 días (42,00 h)". */
-    static String absences(CapacityService.Member member,List<CapacityService.Day> days){
+    static String absences(CapacityService.Member member,List<CapacityService.Day> days,Map<String,String> labels){
         var totals=new TreeMap<String,double[]>();
         for(var d:days){
             if(d.absences().isEmpty())continue;
-            var t=totals.computeIfAbsent(CapacityService.ABSENCE_LABELS.get(d.absences().getFirst()),k->new double[2]);
+            var t=totals.computeIfAbsent(labels.getOrDefault(d.absences().getFirst(),d.absences().getFirst()),k->new double[2]);
             t[0]+=(double)d.away()/member.minutes()[d.date().getDayOfWeek().getValue()-1];t[1]+=d.away();
         }
         return String.join(" · ",totals.entrySet().stream().map(e->{
@@ -59,7 +59,7 @@ public class CapacityExcel {
             var p=b.people().get(i); Row r=s.createRow(i+1);str(r,0,p.member().name());
             for(int j=0;j<p.days().size();j++){
                 var day=p.days().get(j);Cell c=r.createCell(j+1);
-                if(day.available()==0&&!day.absences().isEmpty())c.setCellValue(CapacityService.ABSENCE_LABELS.get(day.absences().getFirst()));
+                if(day.available()==0&&!day.absences().isEmpty())c.setCellValue(b.absenceLabels().getOrDefault(day.absences().getFirst(),day.absences().getFirst()));
                 else if(day.status().startsWith("Feriado"))c.setCellValue("Feriado");
                 else c.setCellValue(day.assigned()/60d);
                 String state=day.available()==0?"off":day.overload()>0?"warn":day.assigned()>0?"busy":"free";
@@ -92,7 +92,7 @@ public class CapacityExcel {
         int i=1;for(var p:b.people()){
             Row r=s.createRow(i++);Totals t=totals(p.days());str(r,0,p.member().name());
             num(r,1,t.available()/60d);num(r,2,t.assigned()/60d);num(r,3,t.free()/60d);num(r,4,t.overload()/60d);
-            str(r,5,t.projects());str(r,6,b.start().toString());str(r,7,b.end().toString());str(r,8,absences(p.member(),p.days()));
+            str(r,5,t.projects());str(r,6,b.start().toString());str(r,7,b.end().toString());str(r,8,absences(p.member(),p.days(),b.absenceLabels()));
         }
     }
     private static void annual(Workbook wb,CapacityService.Board b){
@@ -104,7 +104,7 @@ public class CapacityExcel {
             Row r=s.createRow(i++);str(r,0,p.member().name());
             for(int m=1;m<=12;m++){
                 int month=m;var monthDays=p.days().stream().filter(pday->pday.date().getMonthValue()==month).toList();
-                Totals t=totals(monthDays);String away=absences(p.member(),monthDays);
+                Totals t=totals(monthDays);String away=absences(p.member(),monthDays,b.absenceLabels());
                 str(r,m,hours(t.free())+" libres · "+hours(t.overload())+" sobrecarga"+(away.isEmpty()?"":" · "+away));
                 var row=d.createRow(j++);str(row,0,p.member().name());str(row,1,MONTHS[m-1]);num(row,2,t.available()/60d);
                 num(row,3,t.assigned()/60d);num(row,4,t.free()/60d);num(row,5,t.overload()/60d);str(row,6,t.projects());str(row,7,away);
@@ -125,7 +125,7 @@ public class CapacityExcel {
                 int mins=a==null?0:a.minutes();sum+=mins;
                 num(r,col++,mins/60d);num(r,col++,a==null?0:a.percent());
             }
-            num(r,totalCol,sum/60d);str(r,totalCol+1,absences(p.member(),p.days()));
+            num(r,totalCol,sum/60d);str(r,totalCol+1,absences(p.member(),p.days(),b.absenceLabels()));
         }
         var meta=wb.createSheet("Proyección");head(meta,"Proyecto","Horas totales","Horas cubiertas","Pendiente (h)","Término estimado");
         var r=meta.createRow(1);str(r,0,f.project().name());if(f.project().effortMinutes()!=null)num(r,1,f.project().effortMinutes()/60d);

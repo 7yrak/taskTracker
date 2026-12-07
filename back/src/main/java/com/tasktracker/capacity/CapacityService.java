@@ -15,8 +15,29 @@ public class CapacityService {
     static final ZoneId CHILE=ZoneId.of("America/Santiago");
     // 42 h semanales (Ley 21.561, desde abril de 2026): 8 h 24 min de lunes a viernes. Editable por persona.
     static final int[] DEFAULT={504,504,504,504,504,0,0};
-    static final Map<String,String> ABSENCE_LABELS=Map.of("VACACIONES","Vacaciones","LICENCIA","Licencia médica",
-        "ADMINISTRATIVO","Día administrativo","PERMISO","Permiso","OTRA","Otra ausencia");
+    /** Nombres vigentes de los tipos de ausencia (mantenedor de Configuración). */
+    public Map<String,String> absenceLabels(){
+        var labels=new HashMap<String,String>();
+        db.query("SELECT code,label FROM catalog_option WHERE catalog='ABSENCE_TYPE'",r->{labels.put(r.getString(1),r.getString(2));});
+        return labels;
+    }
+    public int[] defaultWeek(){
+        return db.query("SELECT mon,tue,wed,thu,fri,sat,sun FROM capacity_default_week WHERE id=1",
+            (r,i)->new int[]{r.getInt(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7)})
+            .stream().findFirst().orElse(DEFAULT.clone());
+    }
+    @Transactional
+    public void setDefaultWeek(int[] m){
+        if(m==null||m.length!=7||Arrays.stream(m).anyMatch(x->x<0||x>1440))bad("Jornada inválida.");
+        db.update("DELETE FROM capacity_default_week");
+        db.update("INSERT INTO capacity_default_week VALUES(1,?,?,?,?,?,?,?)",m[0],m[1],m[2],m[3],m[4],m[5],m[6]);
+    }
+    @Transactional
+    public void resetMember(long person){lock("team_members",person);db.update("DELETE FROM capacity_member WHERE member_id=?",person);}
+    @Transactional
+    public void clearProject(long project){lock("projects",project);db.update("DELETE FROM capacity_project WHERE project_id=?",project);}
+    @Transactional
+    public void removeHoliday(LocalDate date,String region){checkDate(date);db.update("DELETE FROM capacity_close WHERE closed_on=? AND region=?",date,region);}
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
     public record Member(long id,String name,int[] minutes,String region){}
@@ -28,7 +49,7 @@ public class CapacityService {
     public record Allocation(long projectId,String project,int percent,int minutes){}
     public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences,int away){}
     public record Person(Member member,List<Day> days){}
-    public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented){}
+    public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented,Map<String,String> absenceLabels){}
     public record CopyItem(long memberId,String name,int rules,int minutes,int daysUnavailable,boolean alreadyPlanned){}
     public record ProjectPlan(int effortMinutes,LocalDate startsOn){}
     public record RuleEdit(long projectId,int percent){}
@@ -44,11 +65,12 @@ public class CapacityService {
     public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes){}
     static LocalDate today(){return LocalDate.now(CHILE);}
     public List<Member> members(){
+        int[] base=defaultWeek();
         return db.query("""
           SELECT m.id,m.name,c.mon,c.tue,c.wed,c.thu,c.fri,c.sat,c.sun,c.region
           FROM team_members m LEFT JOIN capacity_member c ON m.id=c.member_id ORDER BY m.name,m.id
           """,(r,i)->new Member(r.getLong(1),r.getString(2),
-          r.getObject(3)==null?DEFAULT.clone():new int[]{r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getInt(8),r.getInt(9)},
+          r.getObject(3)==null?base.clone():new int[]{r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getInt(8),r.getInt(9)},
           Optional.ofNullable(r.getString(10)).orElse("CL")));
     }
     public List<Project> projects(){
@@ -81,6 +103,7 @@ public class CapacityService {
     public Board board(LocalDate start,LocalDate end,Long onlyMember){
         validateRange(start,end,366);
         var everyone=members();
+        var absenceNames=absenceLabels();
         var projs=projects();
         var names=projs.stream().collect(Collectors.toMap(Project::id,Project::name));
         var grouped=rules(CapacityMath.monday(start),end).stream().collect(Collectors.groupingBy(r->new Key(r.memberId(),r.date(),r.basis())));
@@ -107,7 +130,7 @@ public class CapacityService {
                 int available=closed==null?work-CapacityMath.unavailable(work,spans):0;
                 List<String> kinds=closed==null&&work>0?absent.stream().map(Absence::kind).distinct().toList():List.of();
                 String status=closed!=null?"Feriado · "+closed:work==0?"Sin jornada":kinds.isEmpty()?"":
-                    kinds.stream().map(k->ABSENCE_LABELS.getOrDefault(k,k)).collect(Collectors.joining(", "))+(available>0?" (parcial)":"");
+                    kinds.stream().map(k->absenceNames.getOrDefault(k,k)).collect(Collectors.joining(", "))+(available>0?" (parcial)":"");
                 var effective=new TreeMap<Long,Integer>();
                 for(var range:rangesByPerson.getOrDefault(member.id(),List.of()))
                     if(!d.isBefore(range.startsOn())&&!d.isAfter(range.endsOn()))effective.put(range.projectId(),range.percent());
@@ -124,7 +147,7 @@ public class CapacityService {
             }
             rows.add(new Person(member,days));
         }
-        return new Board(start,end,projs,rows,dates.stream().map(LocalDate::getYear).distinct().allMatch(ChileHolidays::documented));
+        return new Board(start,end,projs,rows,dates.stream().map(LocalDate::getYear).distinct().allMatch(ChileHolidays::documented),absenceNames);
     }
     public List<Long> roster(){return db.queryForList("SELECT member_id FROM capacity_roster",Long.class);}
     @Transactional
@@ -177,7 +200,7 @@ public class CapacityService {
     @Transactional
     public void addAbsence(Absence a){
         lock("team_members",a.memberId()); validateRange(a.startsOn(),a.endsOn(),366);
-        if(a.kind()==null||!Set.of("VACACIONES","LICENCIA","ADMINISTRATIVO","PERMISO","OTRA").contains(a.kind())
+        if(a.kind()==null||db.queryForObject("SELECT COUNT(*) FROM catalog_option WHERE catalog='ABSENCE_TYPE' AND code=? AND active=TRUE",Integer.class,a.kind())==0
             ||a.fromMinute()<0||a.toMinute()>1440||a.toMinute()<=a.fromMinute())bad("Tramo de ausencia inválido.");
         db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",
             a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute());
@@ -341,8 +364,8 @@ public class CapacityService {
             var now=upcoming.stream().filter(a->!a.startsOn().isAfter(today)).toList();
             var fullToday=now.stream().filter(a->a.fromMinute()==0&&a.toMinute()==1440).findFirst();
             var current=person.days().getFirst();
-            String todayStatus=fullToday.map(a->ABSENCE_LABELS.get(a.kind()))
-                .orElse(!now.isEmpty()?ABSENCE_LABELS.get(now.getFirst().kind())+" (parcial)"
+            String todayStatus=fullToday.map(a->board.absenceLabels().getOrDefault(a.kind(),a.kind()))
+                .orElse(!now.isEmpty()?board.absenceLabels().getOrDefault(now.getFirst().kind(),now.getFirst().kind())+" (parcial)"
                     :current.status().startsWith("Feriado")?"Feriado":current.available()==0?"Sin jornada":"");
             var firstOpen=person.days().stream().filter(d->d.available()>0).map(Day::date).findFirst().orElse(null);
             LocalDate backOn=fullToday.isPresent()?firstOpen:null;

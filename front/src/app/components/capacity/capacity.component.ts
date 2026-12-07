@@ -1,3 +1,5 @@
+import { ABSENCE_TYPES } from '../../services/catalog.service';
+import { REGIONS } from '../../shared/regions';
 import { Component, ChangeDetectorRef, HostListener, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -56,9 +58,10 @@ export class CapacityComponent {
     absences:AbsenceRow[]=[];
     holidayList:{date:string;region:string;label:string;manual:boolean}[]=[];
     closureDate='';closureRegion='CL';closureLabel='';
-    readonly types=[['VACACIONES','Vacaciones'],['LICENCIA','Licencia médica'],['ADMINISTRATIVO','Día administrativo'],['PERMISO','Permiso o salida'],['OTRA','Otra ausencia']];
-    readonly regions=[['CL','Solo nacionales'],['CL-AP','Arica y Parinacota'],['CL-TA','Tarapacá'],['CL-AN','Antofagasta'],['CL-AT','Atacama'],['CL-CO','Coquimbo'],['CL-VS','Valparaíso'],['CL-RM','Metropolitana'],['CL-LI','O’Higgins'],['CL-ML','Maule'],['CL-NB','Ñuble'],['CL-BI','Biobío'],['CL-AR','Araucanía'],['CL-LR','Los Ríos'],['CL-LL','Los Lagos'],['CL-AI','Aysén'],['CL-MA','Magallanes']];
-    ngOnInit(){void this.init();}
+    get types(){return ABSENCE_TYPES.filter(t=>t.active).map(t=>[t.code,t.label]);}
+    readonly regions=REGIONS;
+    ngOnInit(){if(!this.types.some(t=>t[0]===this.absenceType))this.absenceType=this.types[0]?.[0]??'';void this.init();}
+    useBaseSchedule(){return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/people/'+this.person!.id+'/schedule'));this.drawer=null;},'Vuelve a usar la jornada base.');}
     private async init(){
         try{
             const setup=await firstValueFrom(this.http.get<Setup>(this.api+'/setup'));
@@ -240,8 +243,10 @@ export class CapacityComponent {
         }
         return [...totals].map(([kind,days])=>({kind,days:new Intl.NumberFormat('es-CL',{maximumFractionDigits:2}).format(days)}));
     }
-    kindName(k:string){return this.types.find(t=>t[0]===k)?.[1]??k;}
-    kindCode(k:string){return ({VACACIONES:'V',LICENCIA:'L',ADMINISTRATIVO:'A',PERMISO:'P'} as Record<string,string>)[k]??'O';}
+    kindName(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.label??k;}
+    kindCode(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.letter||'O';}
+    kindColor(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.color||'#94a3b8';}
+    kindInk(k:string){const n=parseInt(this.kindColor(k).slice(1),16);return (n>>16)*0.299+((n>>8)&255)*0.587+(n&255)*0.114>140?'#111827':'#ffffff';}
     spanName(a:AbsenceRow){
         if(a.fromMinute===0&&a.toMinute===1440)return 'Día completo';
         if(a.toMinute===1440)return 'Medio día (tarde)';

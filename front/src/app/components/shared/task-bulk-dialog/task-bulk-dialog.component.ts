@@ -1,3 +1,4 @@
+import { TASK_PRIORITIES, TASK_STATUSES } from '../../../shared/task-ui-utils';
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,8 +26,8 @@ export class TaskBulkDialogComponent {
   private api = inject(TaskService);
   readonly statusLabels = STATUS_LABELS;
   readonly priorityLabels = PRIORITY_LABELS;
-  readonly statuses = Object.keys(STATUS_LABELS) as TaskStatus[];
-  readonly priorities = Object.keys(PRIORITY_LABELS) as TaskPriority[];
+  readonly statuses = TASK_STATUSES;
+  readonly priorities = TASK_PRIORITIES;
   statusEnabled = false; status: TaskStatus = 'IN_PROGRESS';
   priorityEnabled = false; priority: TaskPriority = 'MEDIUM';
   assigneesEnabled = false; assigneeIds: number[] = [];

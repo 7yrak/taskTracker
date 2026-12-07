@@ -37,7 +37,7 @@
       ><mat-select [(ngModel)]="environmentFilter">
         <mat-option value="">Todos</mat-option>
         @for (e of environments; track e) {
-          <mat-option [value]="e">{{ e }}</mat-option>
+          <mat-option [value]="e">{{ environmentLabels[e] }}</mat-option>
         }
       </mat-select></mat-form-field
     >
@@ -326,12 +326,12 @@
                     [disabled]="busy"
                   >
                     @for (e of environments; track e) {
-                      <mat-option [value]="e">{{ e }}</mat-option>
+                      <mat-option [value]="e">{{ environmentLabels[e] }}</mat-option>
                     }
                   </mat-select></mat-form-field
                 >
               } @else {
-                <span class="environment-chip">{{ i.detectedEnvironment }}</span>
+                <span class="environment-chip">{{ environmentLabels[i.detectedEnvironment] }}</span>
               }
             </td></ng-container
           >
@@ -720,7 +720,7 @@
                 <button class="title-link" (click)="open(i)">#{{ i.id }} · {{ i.title }}</button>
                 <p>{{ i.projectName }}</p>
                 <div>
-                  <span class="environment-chip">{{ i.detectedEnvironment }}</span>
+                  <span class="environment-chip">{{ environmentLabels[i.detectedEnvironment] }}</span>
                   <span class="priority-chip" [ngClass]="i.priority">{{
                     priorityLabel(i.priority)
                   }}</span>
@@ -768,7 +768,7 @@
       }
       <div class="summary">
         <span>Proyecto: {{ selected.projectName }}</span
-        ><span>Detectado en: {{ selected.detectedEnvironment }}</span
+        ><span>Detectado en: {{ environmentLabels[selected.detectedEnvironment] }}</span
         ><span>Prioridad: {{ priorityLabels[selected.priority] }}</span
         ><span>Reportante: {{ selected.reporter }}</span
         ><span>Desarrollo: {{ selected.developerName || 'Sin asignar' }}</span
@@ -866,8 +866,7 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic"
           ><mat-label>Tipo de evidencia</mat-label
           ><mat-select [(ngModel)]="category">
-            <mat-option value="INCIDENT">Del incidente</mat-option>
-            <mat-option value="CORRECTION">De la corrección</mat-option>
+            @for (t of evidenceTypes; track t) {<mat-option [value]="t">{{ evidenceLabels[t] }}</mat-option>}
           </mat-select></mat-form-field
         ><label class="file-input"
           >Adjuntar archivos<input
@@ -999,7 +998,7 @@
             ><mat-label>Ambiente de detección *</mat-label
             ><mat-select name="environment" [(ngModel)]="form.detectedEnvironment" required>
               @for (e of environments; track e) {
-                <mat-option [value]="e">{{ e }}</mat-option>
+                <mat-option [value]="e">{{ environmentLabels[e] }}</mat-option>
               }
             </mat-select></mat-form-field
           >
@@ -1119,7 +1118,7 @@
           >
             <mat-option value="">Completar en Excel</mat-option>
             @for (e of environments; track e) {
-              <mat-option [value]="e">{{ e }}</mat-option>
+              <mat-option [value]="e">{{ environmentLabels[e] }}</mat-option>
             }
           </mat-select></mat-form-field
         >

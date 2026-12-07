@@ -58,6 +58,11 @@ public class CapacityController {
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
     @DeleteMapping("/absences/{id}") public ResponseEntity<Void> delete(@PathVariable long id){service.deleteAbsence(id);return ResponseEntity.noContent().build();}
     @GetMapping("/holidays") public List<CapacityService.Holiday> holidays(@RequestParam int year){return service.holidays(year);}
+    @DeleteMapping("/holidays") public ResponseEntity<Void> removeHoliday(@RequestParam LocalDate date,@RequestParam String region){service.removeHoliday(date,region);return ResponseEntity.noContent().build();}
+    @GetMapping("/default-week") public int[] defaultWeek(){return service.defaultWeek();}
+    @PutMapping("/default-week") public ResponseEntity<Void> defaultWeek(@RequestBody int[] minutes){service.setDefaultWeek(minutes);return ResponseEntity.noContent().build();}
+    @DeleteMapping("/people/{id}/schedule") public ResponseEntity<Void> resetSchedule(@PathVariable long id){service.resetMember(id);return ResponseEntity.noContent().build();}
+    @DeleteMapping("/project/{id}") public ResponseEntity<Void> clearProject(@PathVariable long id){service.clearProject(id);return ResponseEntity.noContent().build();}
     @PutMapping("/holidays") public ResponseEntity<Void> close(@RequestBody ClosedDay d){service.close(d.date(),d.region(),d.label());return ResponseEntity.noContent().build();}
     @GetMapping("/excel/{view}") public ResponseEntity<byte[]> download(@PathVariable String view,@RequestParam int year,
             @RequestParam(defaultValue="1") int month,@RequestParam(required=false) LocalDate week,
