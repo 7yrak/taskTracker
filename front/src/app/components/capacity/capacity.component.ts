@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectorRef, HostListener, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -13,9 +13,13 @@ interface Person {member:Member;days:Day[]}
 interface Board {start:string;end:string;projects:Project[];people:Person[];calendarDocumented:boolean}
 interface Setup {people:Member[];projects:Project[];today:string}
 interface Forecast {project:Project;assignedInWeek:number;planned:number;remaining:number;finish:string|null;contributions:{memberId:number;weeklyMinutes:number;forecastMinutes:number;name:string}[]}
-interface EditRow {projectId:number;percent:number}
-interface CopyRow {memberId:number;name:string;rules:number;minutes:number;daysUnavailable:number;alreadyPlanned:boolean}
-type View='project'|'monthly'|'daily'|'annual';
+interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;endsOn:string;percent:number}
+interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
+interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[]}
+interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;finish:string|null;contributions:{memberId:number;name:string;forecastMinutes:number}[]}
+interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[]}
+type View='project'|'monthly'|'daily'|'annual'|'availability';
+const palette=['#2f6fed','#e8590c','#2b9348','#9c36b5','#d6336c','#0c8599','#c9a400','#6741d9','#e03131','#5c940d','#1098ad','#a66a2c'];
 const months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const longMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
@@ -24,24 +28,26 @@ export class CapacityComponent {
     private readonly http=inject(HttpClient);
     private readonly cdr=inject(ChangeDetectorRef);
     private readonly api=API_BASE_URL+'/capacity';
-    private readonly dailyWidth=154;
     private req=0;
-    @ViewChild('dayScroll') dayScroll?:ElementRef<HTMLElement>;
     view:View='daily'; readonly now=signal(''); readonly loading=signal(false);
     readonly message=signal(''); readonly error=signal(''); readonly working=signal(false);
     readonly people=signal<Member[]>([]); readonly projects=signal<Project[]>([]);
     readonly board=signal<Board|null>(null); readonly forecast=signal<Forecast|null>(null);
-    readonly offset=signal(0); readonly months=months; readonly longMonths=longMonths;
+    readonly months=months; readonly longMonths=longMonths;
+    readonly overview=signal<Overview|null>(null);
     readonly allDates=computed(()=>this.board()?.people[0]?.days??[]);
-    readonly dayWindow=computed(()=>this.allDates().slice(this.offset(),this.offset()+16));
-    readonly beforeWidth=computed(()=>this.offset()*this.dailyWidth);
-    readonly afterWidth=computed(()=>Math.max(0,this.allDates().length-this.offset()-16)*this.dailyWidth);
-    year=0;month=1;memberFilter=0;project=0; week=''; goTo='';
+    readonly monthBands=computed(()=>{
+        const bands:{label:string;span:number}[]=[];
+        for(const d of this.allDates()){const l=longMonths[Number(d.date.slice(5,7))-1]+' '+d.date.slice(0,4);const last=bands[bands.length-1];if(last&&last.label===l)last.span++;else bands.push({label:l,span:1});}
+        return bands;
+    });
+    readonly availabilityRows=computed(()=>[...(this.overview()?.people??[])].sort((a,b)=>(a.freeFrom??'9999').localeCompare(b.freeFrom??'9999')||a.member.name.localeCompare(b.member.name)));
+    year=0;month=1;memberFilter=0;project=0; week=''; goTo=''; gridStart=''; gridDays=56;
+    sel:{memberId:number;a:number;b:number}|null=null; dragging=false;
+    rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];
     projectHours:number|null=null;projectStart='';
-    drawer:'assign'|'copy'|'calendar'|null=null;
-    person:Member|null=null; day:Day|null=null; basis:'WEEK'|'DAY'='WEEK';
-    edits:EditRow[]=[]; original:number[]=[]; date='';
-    copyPerson=0; copyRows:CopyRow[]=[];
+    drawer:'range'|'calendar'|null=null;
+    person:Member|null=null;
     scheduleNumbers:number[]=[]; region='CL';
     absenceStart='';absenceEnd='';absenceType='VACACIONES';fullDay=true;absenceFrom=0;absenceHours=4;
     absences:{id:number;memberId:number;startsOn:string;endsOn:string;kind:string;fromMinute:number;toMinute:number}[]=[];
@@ -53,8 +59,8 @@ export class CapacityComponent {
         try{
             const setup=await firstValueFrom(this.http.get<Setup>(this.api+'/setup'));
             this.now.set(setup.today);this.year=Number(setup.today.slice(0,4));this.month=Number(setup.today.slice(5,7));
-            this.week=this.mon(setup.today);this.goTo=setup.today;this.people.set(setup.people);this.projects.set(setup.projects);
-            this.project=setup.projects[0]?.id??0;this.closureDate=setup.today;await this.reload(true);
+            this.week=this.mon(setup.today);this.goTo=setup.today;this.gridStart=this.mon(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
+            this.project=setup.projects[0]?.id??0;this.closureDate=setup.today;await this.reload();
         }catch(e){this.fail(e);}
     }
     private fail(e:unknown){
@@ -71,16 +77,23 @@ export class CapacityComponent {
     range(){
         const yy=this.year||Number(this.now().slice(0,4))||2027;
         if(this.view==='project')return [this.mon(this.week),this.add(this.mon(this.week),6)];
+        if(this.view==='daily')return [this.gridStart,this.add(this.gridStart,this.gridDays-1)];
         if(this.view==='monthly'){
             const s=yy+'-'+String(this.month).padStart(2,'0')+'-01';const d=new Date(Date.UTC(yy,this.month,0,12));
             return [s,this.iso(d)];
         }
         return [yy+'-01-01',yy+'-12-31'];
     }
-    async reload(jump=false){
+    async reload(){
         if(!this.now())return;
         const n=++this.req;this.loading.set(true);this.error.set('');
         try{
+            if(this.view==='availability'||this.view==='daily'){
+                const o=await firstValueFrom(this.http.get<Overview>(this.api+'/overview'));
+                if(n!==this.req)return;
+                this.overview.set(o);
+                if(this.view==='availability')return;
+            }
             const [from,to]=this.range();
             let params=new HttpParams().set('from',from).set('to',to);
             if(this.memberFilter&&this.view!=='project')params=params.set('memberId',this.memberFilter);
@@ -92,22 +105,14 @@ export class CapacityComponent {
             if(n!==this.req)return;
             this.board.set(board);this.projects.set(board.projects);this.forecast.set(forecast);
             if(forecast){this.projectHours=forecast.project.effortMinutes===null?null:forecast.project.effortMinutes/60;this.projectStart=forecast.project.startsOn??this.week;}
-            if(jump&&this.view==='daily')setTimeout(()=>this.jumpTo(this.goTo),0);
         }catch(e){if(n===this.req)this.fail(e);}
         finally{if(n===this.req)this.loading.set(false);this.cdr.markForCheck();}
     }
-    choose(v:View){this.view=v;this.drawer=null;this.message.set('');this.offset.set(0);void this.reload(v==='daily');}
-    changeYear(){
-        this.goTo=this.year+'-01-01';this.offset.set(0);void this.reload(true);
-    }
-    jumpTo(d:string){
-        if(!d)return;
-        if(Number(d.slice(0,4))!==this.year){this.year=Number(d.slice(0,4));this.goTo=d;void this.reload(true);return;}
-        const i=this.allDates().findIndex(x=>x.date===d);
-        if(i>=0&&this.dayScroll){this.dayScroll.nativeElement.scrollLeft=i*this.dailyWidth;this.scrolled();}
-    }
-    scrolled(){this.offset.set(Math.max(0,Math.floor((this.dayScroll?.nativeElement.scrollLeft??0)/this.dailyWidth)-1));}
-    stepWeek(n:number){this.week=this.add(this.mon(this.week),n*7);if(this.view==='project')void this.reload();else {this.goTo=this.week;this.jumpTo(this.week);}}
+    choose(v:View){this.view=v;this.drawer=null;this.message.set('');void this.reload();}
+    changeYear(){this.gridStart=this.mon(this.year+'-01-01');void this.reload();}
+    jumpTo(d:string){if(!d)return;this.gridStart=this.mon(d);this.year=Number(d.slice(0,4));void this.reload();}
+    shiftGrid(dir:number){this.gridStart=this.add(this.gridStart,dir*Math.max(7,Math.round(this.gridDays/14)*7));this.goTo=this.gridStart;void this.reload();}
+    stepWeek(n:number){this.week=this.add(this.mon(this.week),n*7);void this.reload();}
     async act(action:()=>Promise<unknown>, message:string, reload=true){
         if(this.working())return;
         this.working.set(true);this.error.set('');this.message.set('');
@@ -118,47 +123,78 @@ export class CapacityComponent {
         if(!this.projectHours||!this.projectStart){this.error.set('Ingresa las horas del proyecto y su fecha de inicio.');return;}
         return this.act(()=>firstValueFrom(this.http.put(this.api+'/project/'+this.project,{effortMinutes:Math.round(this.projectHours!*60),startsOn:this.projectStart})),'Horas totales del proyecto guardadas.');
     }
-    async openAssign(p:Member,d:Day|null,basis:'WEEK'|'DAY'){
-        this.person=p;this.day=d;this.basis=basis;this.date=d?.date??this.mon(this.visibleDate());
-        this.drawer='assign';this.error.set('');
-        this.edits=d?.allocations.map(v=>({projectId:v.projectId,percent:v.percent}))??[];
-        this.original=this.edits.map(x=>x.projectId);
-        if(basis==='WEEK'){
-            try{
-                this.edits=await firstValueFrom(this.http.get<EditRow[]>(this.api+'/people/'+p.id+'/rules',{params:{date:this.date,basis}}));
-                this.original=this.edits.map(x=>x.projectId);this.cdr.markForCheck();
-            }catch(e){this.fail(e);}
-        }
+    colorOf(id:number){const ids=this.projects().map(p=>p.id).sort((a,b)=>a-b);const i=ids.indexOf(id);return palette[(i<0?0:i)%palette.length];}
+    projectName(id:number){return this.projects().find(p=>p.id===id)?.name??'Proyecto';}
+    cellStyle(d:Day){
+        if(!d.available||!d.allocations.length)return {};
+        const parts:string[]=[];let acc=0;
+        for(const a of d.allocations){const next=Math.min(100,acc+a.percent);parts.push(this.colorOf(a.projectId)+' '+acc+'% '+next+'%');acc=next;}
+        if(acc<100)parts.push('transparent '+acc+'% 100%');
+        return {background:'linear-gradient(to bottom,'+parts.join(',')+')'};
     }
-    addEdit(){
-        const selected=new Set(this.edits.map(x=>x.projectId));const p=this.projects().find(x=>!selected.has(x.id));
-        if(p)this.edits=[...this.edits,{projectId:p.id,percent:Math.max(0,100-this.sumEdits())}];
+    cellTitle(p:Person,d:Day){
+        const lines=[p.member.name+' · '+this.label(d.date)];
+        if(d.status)lines.push(d.status);
+        for(const a of d.allocations)if(a.percent)lines.push(a.project+' '+a.percent+'% ('+this.hours(a.minutes)+')');
+        if(d.available)lines.push(this.hours(d.free)+' libres de '+this.hours(d.available));
+        if(d.overload)lines.push('Sobrecarga '+this.hours(d.overload));
+        return lines.join('\n');
     }
-    sumEdits(){return this.edits.reduce((n,r)=>n+(Number(r.percent)||0),0);}
-    saveRules(){
+    startSel(p:Person,i:number,ev:Event){ev.preventDefault();this.sel={memberId:p.member.id,a:i,b:i};this.dragging=true;}
+    overSel(p:Person,i:number){if(this.dragging&&this.sel&&this.sel.memberId===p.member.id)this.sel={...this.sel,b:i};}
+    isSel(p:Person,i:number){const s=this.sel;return !!s&&s.memberId===p.member.id&&i>=Math.min(s.a,s.b)&&i<=Math.max(s.a,s.b);}
+    @HostListener('document:mouseup') endSel(){
+        if(!this.dragging)return;
+        this.dragging=false;const s=this.sel;this.sel=null;if(!s)return;
+        const person=this.board()?.people.find(p=>p.member.id===s.memberId);if(!person)return;
+        const lo=Math.min(s.a,s.b),hi=Math.max(s.a,s.b);
+        void this.openRange(person.member,person.days[lo].date,person.days[hi].date);
+    }
+    availability(id:number){return this.overview()?.people.find(x=>x.member.id===id);}
+    async openRange(m:Member,from:string,to:string){
+        this.person=m;this.drawer='range';this.error.set('');this.message.set('');
+        this.rangeFrom=from;this.rangeTo=to;
+        this.rangeProject=this.rangeProject||this.projects()[0]?.id||0;
+        const day=this.board()?.people.find(p=>p.member.id===m.id)?.days.find(d=>d.date===from);
+        const used=day?.allocations.reduce((n,a)=>n+a.percent,0)??0;
+        this.rangePercent=used<100?100-used:50;
+        await this.readRanges();
+    }
+    private async readRanges(){
         if(!this.person)return;
-        if(this.sumEdits()>100||this.edits.some(r=>r.percent<0||!Number.isInteger(r.percent))||new Set(this.edits.map(x=>x.projectId)).size!==this.edits.length){
-            this.error.set('Usa porcentajes enteros sin repetir proyectos. El total no debe superar 100%.');return;
+        try{
+            this.personRanges=await firstValueFrom(this.http.get<RangeRow[]>(this.api+'/people/'+this.person.id+'/ranges',{params:{from:this.add(this.gridStart||this.now(),-180),to:this.add(this.gridStart||this.now(),540)}}));
+            this.cdr.markForCheck();
+        }catch(e){this.fail(e);}
+    }
+    rangeDay(){return this.board()?.people.find(p=>p.member.id===this.person?.id)?.days.find(d=>d.date===this.rangeFrom)??null;}
+    saveRange(){
+        if(!this.person)return;
+        const pct=Number(this.rangePercent);
+        if(!this.rangeProject||!this.rangeFrom||!this.rangeTo||this.rangeTo<this.rangeFrom||!Number.isInteger(pct)||pct<0||pct>100){
+            this.error.set('Elige proyecto, un período válido y un porcentaje entero entre 0 y 100.');return;
         }
-        const keep=this.edits.map(x=>({...x}));
-        if(this.basis==='DAY')for(const id of this.original)if(!keep.some(x=>x.projectId===id))keep.push({projectId:id,percent:0});
-        const body={date:this.date,basis:this.basis,projects:keep};
-        return this.act(async()=>{await firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/assignments',body));this.drawer=null;},
-          this.basis==='WEEK'?'Semana guardada; se conservaron los ajustes de días específicos.':'Día guardado.');
-    }
-    async openCopy(){
-        this.drawer='copy';this.copyPerson=this.memberFilter;this.week=this.mon(this.visibleDate());await this.previewCopy(false);
-    }
-    async previewCopy(confirm:boolean){
-        if(!this.week)return;
         return this.act(async()=>{
-            this.copyRows=await firstValueFrom(this.http.post<CopyRow[]>(this.api+'/copy-week',{week:this.week,memberId:this.copyPerson||null,confirm}));
-            if(confirm){const count=this.copyRows.filter(x=>!x.alreadyPlanned).length;this.message.set('Personas copiadas: '+count+'. Se omitieron los planes existentes y los conflictos.');}
-        },'',confirm);
+            await firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/ranges',{projectId:this.rangeProject,from:this.rangeFrom,to:this.rangeTo,percent:pct}));
+            await this.readRanges();
+        },pct===0?'Asignación quitada en ese período.':'Asignación guardada.');
     }
+    removeRange(id:number){
+        return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/ranges/'+id));await this.readRanges();},'Asignación eliminada.');
+    }
+    assignFromAvailability(a:Availability){
+        const from=a.freeFrom??this.now();
+        this.gridStart=this.mon(from);this.view='daily';
+        void this.reload().then(()=>this.openRange(a.member,from,this.add(from,13)));
+    }
+    o2(){return this.overview()?.horizonEnd??'';}
+    pct(a:Progress){return a.effortMinutes?Math.min(100,Math.round(a.consumedMinutes*100/a.effortMinutes)):0;}
+    fmt(s:string|null){return s?new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'—';}
+    dayNum(s:string){return Number(s.slice(8,10));}
+    dow(s:string){return new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'narrow',timeZone:'UTC'});}
     openCalendar(p:Member){
         this.person=p; this.drawer='calendar';this.scheduleNumbers=p.minutes.map(x=>x/60);this.region=p.region;
-        this.absenceStart=this.goTo||this.now();this.absenceEnd=this.absenceStart;this.closureDate=this.absenceStart;this.closureRegion='CL';
+        this.absenceStart=this.gridStart||this.now();this.absenceEnd=this.absenceStart;this.closureDate=this.absenceStart;this.closureRegion='CL';
         void this.readAbsences();
     }
     private async readAbsences(){
@@ -185,7 +221,6 @@ export class CapacityComponent {
         return {...t,projects:[...projects]};
     }
     weeklyMinutes(f:Forecast,id:number){return f.contributions.find(c=>c.memberId===id)?.weeklyMinutes??0;}
-    visibleDate(){return this.allDates()[Math.floor((this.dayScroll?.nativeElement.scrollLeft??0)/this.dailyWidth)]?.date || this.goTo || this.now();}
     forProject(p:Person){return p.days.some(d=>d.allocations.some(a=>a.projectId===this.project));}
     planFor(d:Day){return d.allocations.find(a=>a.projectId===this.project);}
     monthlyAt(m:number){this.month=m;this.choose('monthly');}

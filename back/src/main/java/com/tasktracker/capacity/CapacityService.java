@@ -29,6 +29,13 @@ public class CapacityService {
     public record CopyItem(long memberId,String name,int rules,int minutes,int daysUnavailable,boolean alreadyPlanned){}
     public record ProjectPlan(int effortMinutes,LocalDate startsOn){}
     public record RuleEdit(long projectId,int percent){}
+    public record RangeItem(long id,long memberId,long projectId,LocalDate startsOn,LocalDate endsOn,int percent){}
+    public record Segment(long projectId,String project,LocalDate startsOn,LocalDate endsOn,int percent){}
+    public record Availability(Member member,LocalDate assignedUntil,LocalDate freeFrom,boolean freeBeyondHorizon,int freePercentToday,
+                               int availableMinutes30,int freeMinutes30,List<Segment> segments){}
+    public record ProjectProgress(long projectId,String name,int effortMinutes,LocalDate startsOn,int consumedMinutes,int plannedMinutes,
+                                  int remainingMinutes,LocalDate finish,List<Contribution> contributions){}
+    public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects){}
     public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,List<Contribution> contributions){}
     public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes){}
     static LocalDate today(){return LocalDate.now(CHILE);}
@@ -60,6 +67,12 @@ public class CapacityService {
           WHERE effective_date BETWEEN ? AND ? ORDER BY member_id,effective_date,project_id
           """,(r,i)->new Rule(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getString(4),r.getInt(5)),from,to);
     }
+    public List<RangeItem> ranges(LocalDate from,LocalDate to){
+        return db.query("""
+          SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range
+          WHERE starts_on<=? AND ends_on>=? ORDER BY id
+          """,(r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),to,from);
+    }
     @Transactional(readOnly=true)
     public Board board(LocalDate start,LocalDate end,Long onlyMember){
         validateRange(start,end,366);
@@ -68,6 +81,7 @@ public class CapacityService {
         var projs=projects();
         var names=projs.stream().collect(Collectors.toMap(Project::id,Project::name));
         var grouped=rules(CapacityMath.monday(start),end).stream().collect(Collectors.groupingBy(r->new Key(r.memberId(),r.date(),r.basis())));
+        var rangesByPerson=ranges(start,end).stream().collect(Collectors.groupingBy(RangeItem::memberId));
         var byPerson=absences(start,end).stream().collect(Collectors.groupingBy(Absence::memberId));
         var holiday=db.query("SELECT closed_on,region,label FROM capacity_close WHERE closed_on BETWEEN ? AND ?",
               (r,i)->new Closing(r.getObject(1,LocalDate.class),r.getString(2),r.getString(3)),start,end)
@@ -85,6 +99,8 @@ public class CapacityService {
                 int available=closed==null?work-CapacityMath.unavailable(work,spans):0;
                 String status=closed!=null?"Feriado · "+closed:work==0?"Sin jornada":available==0?"No disponible":available<work?"Disponibilidad parcial":"";
                 var effective=new TreeMap<Long,Integer>();
+                for(var range:rangesByPerson.getOrDefault(member.id(),List.of()))
+                    if(!d.isBefore(range.startsOn())&&!d.isAfter(range.endsOn()))effective.put(range.projectId(),range.percent());
                 for(var rule:grouped.getOrDefault(new Key(member.id(),CapacityMath.monday(d),"WEEK"),List.of()))effective.put(rule.projectId(),rule.percent());
                 for(var rule:grouped.getOrDefault(new Key(member.id(),d,"DAY"),List.of()))effective.put(rule.projectId(),rule.percent());
                 var entries=effective.entrySet().stream().filter(x->x.getValue()>0&&names.containsKey(x.getKey())).toList();
@@ -229,6 +245,79 @@ public class CapacityService {
         }
         var contribution=names.entrySet().stream().map(e->new Contribution(e.getKey(),e.getValue(),weekly.getOrDefault(e.getKey(),0),totals.getOrDefault(e.getKey(),0))).toList();
         return new Forecast(conf,weekly.values().stream().mapToInt(Integer::intValue).sum(),target-remaining,remaining,finish,contribution);
+    }
+    /** Assigns a percentage of one person's day to a project for a date range; percent 0 clears the project in that range. */
+    @Transactional
+    public void setRange(long member,long project,LocalDate from,LocalDate to,int percent){
+        lock("team_members",member); lock("projects",project); validateRange(from,to,366*3);
+        if(percent<0||percent>100)bad("El porcentaje debe estar entre 0 y 100.");
+        var overlapping=db.query("SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range WHERE member_id=? AND project_id=? AND starts_on<=? AND ends_on>=?",
+            (r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),member,project,to,from);
+        for(var old:overlapping){
+            db.update("DELETE FROM capacity_range WHERE id=?",old.id());
+            if(old.startsOn().isBefore(from))insertRange(member,project,old.startsOn(),from.minusDays(1),old.percent());
+            if(old.endsOn().isAfter(to))insertRange(member,project,to.plusDays(1),old.endsOn(),old.percent());
+        }
+        if(percent>0)insertRange(member,project,from,to,percent);
+        var check=board(from,to,member);
+        if(check.people().stream().flatMap(x->x.days().stream()).anyMatch(day->day.allocations().stream().mapToInt(Allocation::percent).sum()>100))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Esa persona quedaría con más de 100% en algún día de ese período.");
+    }
+    @Transactional
+    public void deleteRange(long id){db.update("DELETE FROM capacity_range WHERE id=?",id);}
+    private void insertRange(long m,long p,LocalDate from,LocalDate to,int pct){
+        db.update("INSERT INTO capacity_range(member_id,project_id,starts_on,ends_on,percentage) VALUES(?,?,?,?,?)",m,p,from,to,pct);
+    }
+    /** Who is assigned until when, when they become free, and how far each project's hours have been consumed. */
+    @Transactional(readOnly=true)
+    public Overview overview(){
+        LocalDate today=today(), end=today.plusDays(364);
+        var board=board(today,end,null);
+        var people=new ArrayList<Availability>();
+        for(var person:board.people()){
+            var open=new LinkedHashMap<Long,Segment>();
+            var segments=new ArrayList<Segment>();
+            LocalDate until=null;
+            int avail30=0,free30=0;
+            for(int i=0;i<person.days().size();i++){
+                var day=person.days().get(i);
+                if(i<30){avail30+=day.available();free30+=day.free();}
+                if(day.available()==0)continue; // weekends, holidays and leave do not break an assignment
+                var present=new HashSet<Long>();
+                for(var a:day.allocations()){
+                    if(a.percent()<=0)continue;
+                    present.add(a.projectId());
+                    var seg=open.get(a.projectId());
+                    if(seg!=null&&seg.percent()==a.percent())open.put(a.projectId(),new Segment(seg.projectId(),seg.project(),seg.startsOn(),day.date(),seg.percent()));
+                    else{
+                        if(seg!=null)segments.add(seg);
+                        open.put(a.projectId(),new Segment(a.projectId(),a.project(),day.date(),day.date(),a.percent()));
+                    }
+                    until=day.date();
+                }
+                for(var id:new ArrayList<>(open.keySet()))if(!present.contains(id))segments.add(open.remove(id));
+            }
+            segments.addAll(open.values());
+            segments.sort(Comparator.comparing(Segment::startsOn).thenComparing(Segment::project));
+            LocalDate freeFrom=today; boolean beyond=false;
+            if(until!=null){
+                freeFrom=null;
+                for(var day:person.days())if(day.date().isAfter(until)&&day.available()>0){freeFrom=day.date();break;}
+                beyond=freeFrom==null;
+            }
+            var first=person.days().stream().filter(d->d.available()>0).findFirst();
+            int freePct=first.map(d->Math.max(0,100-d.allocations().stream().mapToInt(Allocation::percent).sum())).orElse(0);
+            people.add(new Availability(person.member(),until,freeFrom,beyond,freePct,avail30,free30,segments));
+        }
+        var progress=new ArrayList<ProjectProgress>();
+        for(var project:board.projects()){
+            if(project.effortMinutes()==null||project.effortMinutes()<=0)continue;
+            LocalDate from=project.startsOn()==null?today:project.startsOn();
+            int consumed=from.isBefore(today)?forecast(project.id(),today,today.minusDays(1)).planned():0;
+            var full=forecast(project.id(),today,from.plusDays(1090));
+            progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,consumed,full.planned(),full.remaining(),full.finish(),full.contributions()));
+        }
+        return new Overview(today,end,people,progress);
     }
     private void lock(String table,long id){
         if(!Set.of("projects","team_members").contains(table))throw new IllegalArgumentException();

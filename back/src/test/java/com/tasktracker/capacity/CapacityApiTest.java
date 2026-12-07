@@ -75,6 +75,41 @@ class CapacityApiTest extends AuthTestSupport {
         assertEquals(2571,f.contributions().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().forecastMinutes());
         assertEquals(3429,f.contributions().stream().filter(x->x.memberId()==b).findFirst().orElseThrow().forecastMinutes());
     }
+    @Test void rangeAssignmentSplitsAcrossProjectsAndFeedsTheForecastWithoutWeeklyRules(){
+        long a=member("RangeRod"),p=project("Range Entel"),q=project("Range Vice");
+        LocalDate from=d("2027-03-01");
+        service.setRange(a,p,from,d("2027-04-30"),50);
+        service.setRange(a,q,from,d("2027-03-31"),50);
+        var days=service.board(from,d("2027-03-31"),a).people().getFirst().days();
+        assertEquals(2,days.get(1).allocations().size());
+        assertEquals(240,days.get(1).allocations().get(0).minutes());
+        service.setRange(a,p,d("2027-03-10"),d("2027-03-10"),0);
+        days=service.board(from,d("2027-03-31"),a).people().getFirst().days();
+        assertEquals(1,days.get(9).allocations().size());
+        assertEquals(2,days.get(8).allocations().size());
+        assertEquals(2,days.get(10).allocations().size());
+        var conflict=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.setRange(a,p,from,from.plusDays(6),60));
+        assertEquals(409,conflict.getStatusCode().value());
+        assertEquals(2,service.board(from,from.plusDays(6),a).people().getFirst().days().get(1).allocations().size());
+        service.setProject(p,new CapacityService.ProjectPlan(6000,from));
+        var f=service.forecast(p,from,d("2027-12-31"));
+        assertEquals(0,f.remaining());assertNotNull(f.finish());
+    }
+    @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
+        long a=member("OverviewNico"),b=member("OverviewFree"),p=project("Overview P");
+        LocalDate start=CapacityMath.monday(CapacityService.today()).plusWeeks(1),end=start.plusDays(20);
+        service.setRange(a,p,start,end,100);
+        service.setProject(p,new CapacityService.ProjectPlan(60*60,start));
+        var o=service.overview();
+        var nico=o.people().stream().filter(x->x.member().id()==a).findFirst().orElseThrow();
+        assertFalse(nico.assignedUntil().isAfter(end));assertTrue(nico.assignedUntil().isAfter(end.minusDays(4)));
+        assertTrue(nico.freeFrom().isAfter(nico.assignedUntil()));assertFalse(nico.freeBeyondHorizon());
+        assertEquals(1,nico.segments().size());assertEquals(100,nico.segments().getFirst().percent());
+        var free=o.people().stream().filter(x->x.member().id()==b).findFirst().orElseThrow();
+        assertNull(free.assignedUntil());assertEquals(CapacityService.today(),free.freeFrom());assertEquals(100,free.freePercentToday());
+        var progress=o.projects().stream().filter(x->x.projectId()==p).findFirst().orElseThrow();
+        assertEquals(0,progress.consumedMinutes());assertEquals(3600,progress.plannedMinutes()+progress.remainingMinutes());
+    }
     @Test void fourExportsRequireSessionAndDailyHasAnActualDateCellForEveryDay() throws Exception {
         long a=member("ExcelSample"),p=project("Excel Project");
         mvc.perform(get("/api/capacity/excel/daily?year=2028")).andExpect(status().isUnauthorized());
