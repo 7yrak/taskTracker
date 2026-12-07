@@ -334,15 +334,68 @@ public class CapacityService {
     public void setRange(long member,long project,LocalDate from,LocalDate to,int percent){
         lock("team_members",member); lock("projects",project); validateRange(from,to,366*3);
         if(percent<0||percent>100)bad("El porcentaje debe estar entre 0 y 100.");
+        release(member,project,from,to);
+        if(percent==0)return; // quitar nunca se rechaza
+        insertJoined(member,project,from,to,percent);
+        rejectOverload(member,from,to);
+    }
+    /** Une la asignación nueva con las del mismo proyecto y porcentaje que quedan pegadas, para no acumular trozos. */
+    private void insertJoined(long member,long project,LocalDate from,LocalDate to,int percent){
+        var same=db.query("SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range WHERE member_id=? AND project_id=? AND percentage=? ORDER BY starts_on",
+            (r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),member,project,percent);
+        LocalDate start=from,end=to;
+        for(int i=same.size()-1;i>=0;i--){
+            var old=same.get(i);
+            if(old.endsOn().isBefore(start)&&touches(member,old.endsOn(),start)&&old.startsOn().plusDays(366*3).isAfter(end)){deleteRange(old.id());start=old.startsOn();}
+        }
+        for(var old:same)
+            if(old.startsOn().isAfter(end)&&touches(member,end,old.startsOn())&&start.plusDays(366*3).isAfter(old.endsOn())){deleteRange(old.id());end=old.endsOn();}
+        insertRange(member,project,start,end,percent);
+    }
+    /** Dos períodos están pegados si entre ellos no hay ningún día con jornada (a lo más, una semana). */
+    private boolean touches(long member,LocalDate end,LocalDate nextStart){
+        return !end.plusDays(7).isBefore(nextStart)&&!hasWorkday(member,end.plusDays(1),nextStart.minusDays(1));
+    }
+    /** Saca un período de las asignaciones de un proyecto: la que lo contiene se parte y conserva el resto. */
+    private void release(long member,long project,LocalDate from,LocalDate to){
         var overlapping=db.query("SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range WHERE member_id=? AND project_id=? AND starts_on<=? AND ends_on>=?",
             (r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),member,project,to,from);
         for(var old:overlapping){
             db.update("DELETE FROM capacity_range WHERE id=?",old.id());
-            if(old.startsOn().isBefore(from))insertRange(member,project,old.startsOn(),from.minusDays(1),old.percent());
-            if(old.endsOn().isAfter(to))insertRange(member,project,to.plusDays(1),old.endsOn(),old.percent());
+            if(hasWorkday(member,old.startsOn(),from.minusDays(1)))insertRange(member,project,old.startsOn(),from.minusDays(1),old.percent());
+            if(hasWorkday(member,to.plusDays(1),old.endsOn()))insertRange(member,project,to.plusDays(1),old.endsOn(),old.percent());
         }
-        if(percent>0)insertRange(member,project,from,to,percent);
-        rejectOverload(member,from,to);
+    }
+    /** Un sobrante que solo cae en días sin jornada (por ejemplo, un fin de semana) no se guarda. */
+    private boolean hasWorkday(long member,LocalDate from,LocalDate to){
+        if(from.isAfter(to))return false;
+        int[] week=members().stream().filter(m->m.id()==member).findFirst().map(Member::minutes).orElseGet(this::defaultWeek);
+        for(LocalDate d=from;!d.isAfter(to)&&d.isBefore(from.plusDays(7));d=d.plusDays(1))if(week[d.getDayOfWeek().getValue()-1]>0)return true;
+        return false;
+    }
+    /** Quita días de las asignaciones de una persona; sin proyecto, de todos. */
+    @Transactional
+    public void removeDays(long member,Long project,LocalDate from,LocalDate to){
+        lock("team_members",member); validateRange(from,to,366*3);
+        var affected=project!=null?List.of(project):db.queryForList("SELECT DISTINCT project_id FROM capacity_range WHERE member_id=? AND starts_on<=? AND ends_on>=?",Long.class,member,to,from);
+        for(long id:affected)release(member,id,from,to);
+    }
+    /** Quita días de una ausencia y conserva el resto con el mismo tipo y horario. */
+    @Transactional
+    public void removeAbsenceDays(long id,LocalDate from,LocalDate to){
+        validateRange(from,to,366*3);
+        var found=db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute FROM capacity_absence WHERE id=?",
+            (r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),r.getString(5),r.getInt(6),r.getInt(7)),id);
+        if(found.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa ausencia ya no existe.");
+        var old=found.getFirst();
+        if(old.startsOn().isAfter(to)||old.endsOn().isBefore(from))return;
+        lock("team_members",old.memberId());
+        deleteAbsence(id);
+        if(hasWorkday(old.memberId(),old.startsOn(),from.minusDays(1)))insertAbsence(old,old.startsOn(),from.minusDays(1));
+        if(hasWorkday(old.memberId(),to.plusDays(1),old.endsOn()))insertAbsence(old,to.plusDays(1),old.endsOn());
+    }
+    private void insertAbsence(Absence a,LocalDate from,LocalDate to){
+        db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",a.memberId(),from,to,a.kind(),a.fromMinute(),a.toMinute());
     }
     /** El tablero admite un año por consulta; un período más largo se revisa por tramos. */
     private void rejectOverload(long member,LocalDate from,LocalDate to){

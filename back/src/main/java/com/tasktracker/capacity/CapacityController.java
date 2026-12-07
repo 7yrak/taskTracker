@@ -63,6 +63,12 @@ public class CapacityController {
     @PostMapping("/copy-week") public List<CapacityService.CopyItem> copy(@RequestBody Copy p){return service.copy(p.week(),p.memberId(),p.confirm());}
     @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam LocalDate from,@RequestParam LocalDate to){return service.absences(from,to);}
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
+    @DeleteMapping("/absences/{id}/days") public ResponseEntity<Void> removeAbsenceDays(@PathVariable long id,@RequestParam LocalDate from,@RequestParam LocalDate to){
+        service.removeAbsenceDays(id,from,to);return ResponseEntity.noContent().build();
+    }
+    @DeleteMapping("/people/{id}/days") public ResponseEntity<Void> removeDays(@PathVariable long id,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(required=false) Long projectId){
+        service.removeDays(id,projectId,from,to);return ResponseEntity.noContent().build();
+    }
     @DeleteMapping("/absences/{id}") public ResponseEntity<Void> delete(@PathVariable long id){service.deleteAbsence(id);return ResponseEntity.noContent().build();}
     @GetMapping("/holidays") public List<CapacityService.Holiday> holidays(@RequestParam int year){return service.holidays(year);}
     @DeleteMapping("/holidays") public ResponseEntity<Void> removeHoliday(@RequestParam LocalDate date,@RequestParam String region){service.removeHoliday(date,region);return ResponseEntity.noContent().build();}
