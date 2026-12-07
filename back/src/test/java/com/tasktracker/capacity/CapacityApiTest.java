@@ -164,6 +164,26 @@ class CapacityApiTest extends AuthTestSupport {
         var leave=service.absences(monday,friday).stream().filter(x->x.memberId()==a).map(x->x.startsOn()+"/"+x.endsOn()+" "+x.kind()).sorted().toList();
         assertEquals(List.of("2027-08-02/2027-08-03 VACACIONES","2027-08-05/2027-08-06 VACACIONES"),leave);
     }
+    @Test void adjacentPiecesOfTheSameProjectAndPercentAreJoined(){
+        long a=member("JoinEva"),p=project("Join Entel");
+        LocalDate monday=d("2027-09-06"),friday=d("2027-09-17");
+        service.setRange(a,p,monday,friday,75);
+        service.removeDays(a,p,d("2027-09-08"),d("2027-09-08"));
+        service.setRange(a,p,d("2027-09-08"),d("2027-09-08"),75);
+        assertEquals(List.of("2027-09-06/2027-09-17 75"),pieces(a));
+        // Otro porcentaje no se junta; al volver al mismo, sí.
+        service.setRange(a,p,d("2027-09-08"),d("2027-09-08"),50);
+        assertEquals(List.of("2027-09-06/2027-09-07 75","2027-09-08/2027-09-08 50","2027-09-09/2027-09-17 75"),pieces(a));
+        service.setRange(a,p,d("2027-09-08"),d("2027-09-08"),75);
+        // Un fin de semana entre medio no separa; un día hábil libre sí.
+        service.setRange(a,p,d("2027-09-20"),d("2027-09-21"),75);
+        service.setRange(a,p,d("2027-09-23"),d("2027-09-24"),75);
+        assertEquals(List.of("2027-09-06/2027-09-21 75","2027-09-23/2027-09-24 75"),pieces(a));
+    }
+    private List<String> pieces(long member){
+        return service.ranges(d("2027-09-01"),d("2027-09-30")).stream().filter(r->r.memberId()==member)
+            .map(r->r.startsOn()+"/"+r.endsOn()+" "+r.percent()).sorted().toList();
+    }
     @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
         long a=member("OverviewNico"),b=member("OverviewFree"),c=member("OverviewNotListed"),p=project("Overview P");
         service.addToRoster(b);service.addToRoster(b);

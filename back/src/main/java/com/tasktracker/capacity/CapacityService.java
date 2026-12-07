@@ -336,8 +336,25 @@ public class CapacityService {
         if(percent<0||percent>100)bad("El porcentaje debe estar entre 0 y 100.");
         release(member,project,from,to);
         if(percent==0)return; // quitar nunca se rechaza
-        insertRange(member,project,from,to,percent);
+        insertJoined(member,project,from,to,percent);
         rejectOverload(member,from,to);
+    }
+    /** Une la asignación nueva con las del mismo proyecto y porcentaje que quedan pegadas, para no acumular trozos. */
+    private void insertJoined(long member,long project,LocalDate from,LocalDate to,int percent){
+        var same=db.query("SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range WHERE member_id=? AND project_id=? AND percentage=? ORDER BY starts_on",
+            (r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),member,project,percent);
+        LocalDate start=from,end=to;
+        for(int i=same.size()-1;i>=0;i--){
+            var old=same.get(i);
+            if(old.endsOn().isBefore(start)&&touches(member,old.endsOn(),start)&&old.startsOn().plusDays(366*3).isAfter(end)){deleteRange(old.id());start=old.startsOn();}
+        }
+        for(var old:same)
+            if(old.startsOn().isAfter(end)&&touches(member,end,old.startsOn())&&start.plusDays(366*3).isAfter(old.endsOn())){deleteRange(old.id());end=old.endsOn();}
+        insertRange(member,project,start,end,percent);
+    }
+    /** Dos períodos están pegados si entre ellos no hay ningún día con jornada (a lo más, una semana). */
+    private boolean touches(long member,LocalDate end,LocalDate nextStart){
+        return !end.plusDays(7).isBefore(nextStart)&&!hasWorkday(member,end.plusDays(1),nextStart.minusDays(1));
     }
     /** Saca un período de las asignaciones de un proyecto: la que lo contiene se parte y conserva el resto. */
     private void release(long member,long project,LocalDate from,LocalDate to){
