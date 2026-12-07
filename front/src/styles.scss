@@ -589,3 +589,64 @@ body {
 
 // Selectores de lote: contraste legible en ambos temas.
 .mat-mdc-checkbox { --mat-checkbox-label-text-color:var(--text-primary); --mat-checkbox-disabled-label-color:var(--text-muted); --mat-checkbox-unselected-icon-color:var(--text-secondary); --mat-checkbox-unselected-hover-icon-color:var(--accent); --mat-checkbox-selected-focus-icon-color:var(--accent); --mat-checkbox-selected-hover-icon-color:var(--accent); --mat-checkbox-selected-pressed-icon-color:var(--accent); }
+
+// ── Botones: un solo lenguaje en todo el sistema ─────────────────────────────
+// Principal = relleno azul · secundario = borde · terciario = solo texto.
+body {
+  --btn-radius: 8px;
+  --btn-height: 36px;
+  --mat-button-filled-container-shape: var(--btn-radius);
+  --mat-button-outlined-container-shape: var(--btn-radius);
+  --mat-button-text-container-shape: var(--btn-radius);
+  --mat-button-filled-container-height: var(--btn-height);
+  --mat-button-outlined-container-height: var(--btn-height);
+  --mat-button-text-container-height: var(--btn-height);
+  --mat-button-filled-label-text-weight: 600;
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-text-label-text-weight: 600;
+}
+
+body .mat-mdc-unelevated-button:not(:disabled) {
+  --mat-button-filled-container-color: var(--accent);
+  --mat-button-filled-label-text-color: var(--on-accent);
+  box-shadow: var(--shadow-sm);
+  &:hover { filter: brightness(1.1); }
+}
+
+body .mat-mdc-outlined-button:not(:disabled) {
+  --mat-button-outlined-outline-color: var(--border);
+  --mat-button-outlined-label-text-color: var(--text-primary);
+  background: var(--bg-card);
+  &:hover { border-color: var(--accent); }
+}
+
+// Controles nativos (Capacidad y Configuración): mismo alto, radio y jerarquía.
+:is(app-capacity, app-settings) {
+  :is(button, input, select) {
+    font: inherit;
+    font-size: 13px;
+    min-height: var(--btn-height);
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--btn-radius);
+    background: var(--bg-card);
+    color: var(--text-primary);
+  }
+  input[type=checkbox] { min-height: 0; accent-color: var(--accent); }
+  button {
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color var(--transition), background-color var(--transition);
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-dim); }
+  :is(button.primary, button.selected) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  :is(button.primary, button.selected):hover:not(:disabled) {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+}

@@ -20,13 +20,9 @@
     <span class="planned" [style.width.%]="pct(d,d.past+d.future)-pct(d,d.past)" [style.background]="color"></span>
   </div>
 
-  <div class="tools hours-form">
-    <label>Horas totales del proyecto <input type="number" min="0.01" step="0.25" [(ngModel)]="hoursTotal"></label>
-    <label>Inicio <input type="date" [(ngModel)]="startsOn"></label>
-    <button (click)="saveHours()" [disabled]="working()">Guardar horas</button>
-  </div>
-
+  <div class="overview" [class.solo]="!chart">
   @if(chart;as c){
+    <section class="card">
     <h2>Horas acumuladas</h2>
     <div class="legend">
       <span><i class="stroke" [style.borderColor]="color"></i>Consumido</span>
@@ -46,7 +42,29 @@
         @for(p of c.points;track p.week){<rect class="hit" [attr.x]="p.x-c.slot/2" y="0" [attr.width]="c.slot" [attr.height]="base" (mouseenter)="hover.set(p)" (click)="hover.set(p)"/>}
       </svg>
     </div>
+    </section>
   }
+  <aside class="side">
+  <section class="card">
+  <h2>Horas del proyecto</h2>
+  <div class="tools hours-form">
+    <label>Horas totales del proyecto <input type="number" min="0.01" step="0.25" [(ngModel)]="hoursTotal"></label>
+    <label>Inicio <input type="date" [(ngModel)]="startsOn"></label>
+    <button class="primary" (click)="saveHours()" [disabled]="working()">Guardar horas</button>
+  </div>
+  </section>
+  <section class="card">
+  <h2>Asignar persona</h2>
+  <div class="tools assign">
+    <label class="wide">Persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir…</option>@for(m of people;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+    <label>Desde <input type="date" [(ngModel)]="from"></label>
+    <label>Hasta <input type="date" [(ngModel)]="to"></label>
+    <label>% de su jornada <input type="number" min="1" max="100" step="5" [(ngModel)]="percent"></label>
+    <button class="primary" (click)="assign()" [disabled]="working()||!newPerson">Asignar</button>
+  </div>
+  </section>
+  </aside>
+  </div>
 
   <h2>Equipo del proyecto</h2>
   <div class="table-wrap"><table class="team"><thead><tr><th>Persona</th><th>Hoy</th><th>Consumidas</th><th>Planificadas</th><th>Total</th><th>Participación</th><th>Períodos asignados</th></tr></thead><tbody>
@@ -60,14 +78,6 @@
       </tr>
     }@empty{<tr><td colspan="7">Nadie está asignado a este proyecto todavía.</td></tr>}
   </tbody></table></div>
-
-  <div class="tools assign">
-    <label>Asignar persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir…</option>@for(m of people;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
-    <label>Desde <input type="date" [(ngModel)]="from"></label>
-    <label>Hasta <input type="date" [(ngModel)]="to"></label>
-    <label>% de su jornada <input type="number" min="1" max="100" step="5" [(ngModel)]="percent"></label>
-    <button class="primary" (click)="assign()" [disabled]="working()||!newPerson">Asignar</button>
-  </div>
 
   @if(d.months.length&&d.members.length){
     <h2>Horas por mes</h2>

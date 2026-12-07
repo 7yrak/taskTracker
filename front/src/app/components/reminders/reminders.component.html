@@ -9,6 +9,11 @@
 
   <div class="table-wrapper">
     <table mat-table [dataSource]="reminders()" style="width: 100%;">
+      <tr class="mat-mdc-row" *matNoDataRow>
+        <td class="mat-mdc-cell" colspan="5" style="padding: 24px; text-align: center;">
+          No hay recordatorios. Crea uno con “Nuevo Recordatorio”.
+        </td>
+      </tr>
       <ng-container matColumnDef="title">
         <th mat-header-cell *matHeaderCellDef> Título </th>
         <td mat-cell *matCellDef="let r">

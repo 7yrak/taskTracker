@@ -1,6 +1,6 @@
 <main class="capacity">
-  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><div class="downloads"><button (click)="export()" [disabled]="!canExport()">Descargar Excel</button><button (click)="exportPdf()" [disabled]="!canExport()">Descargar PDF</button></div></header>
-  <nav aria-label="Vistas de capacidad">
+  <header><h1 class="page-title">Capacidad</h1><div class="downloads"><button (click)="export()" [disabled]="!canExport()">Descargar Excel</button><button (click)="exportPdf()" [disabled]="!canExport()">Descargar PDF</button></div></header>
+  <nav class="views" aria-label="Vistas de capacidad">
     <button (click)="choose('daily')" [class.selected]="view==='daily'">Equipo por día</button>
     <button (click)="choose('availability')" [class.selected]="view==='availability'">Disponibilidad</button>
     <button (click)="choose('absences')" [class.selected]="view==='absences'">Vacaciones y ausencias</button>
@@ -65,13 +65,13 @@
         @if(duration==='HOURS'){<label>Horas <input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="absenceHours"></label>}
       <button class="primary" (click)="saveListAbsence()" [disabled]="working()||!absencePerson">Registrar</button>
     </div>
-    <div class="tools"><label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="reload()"></label></div>
+    <h2>Registro de ausencias ({{absences.length}})</h2>
     <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
       @for(a of absences;track a.id){
         <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
-      }@empty{<tr><td colspan="6">No hay ausencias registradas en {{year}}.</td></tr>}
+      }@empty{<tr><td colspan="6">No hay ausencias registradas.</td></tr>}
     </tbody></table></div>
-    <h2>Feriados de Chile {{year}}</h2>
+    <h2>Feriados de Chile {{now().slice(0,4)}}</h2>
     <p class="hint">Se cargan solos. Solo los excepcionales (por ejemplo, elecciones) se agregan a mano en Configuración.</p>
     <div class="holidays">@for(h of holidayList;track h.date+h.region){<span><i class="tag" data-kind="FERIADO">F</i>{{fmt(h.date)}} · {{h.label}}@if(h.manual){ (agregado)}</span>}</div>
   }
