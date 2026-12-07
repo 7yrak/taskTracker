@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Profile("!kova") // First rollout: single-owner TaskTracker; no schema or data changes to customer instances.
 @RequestMapping("/api/capacity")
@@ -14,6 +15,9 @@ public class CapacityController {
     private final CapacityService service;
     private final CapacityExcel excel;
     public CapacityController(CapacityService service,CapacityExcel excel){this.service=service;this.excel=excel;}
+    @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<Map<String,String>> explain(ResponseStatusException e){
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",Objects.toString(e.getReason(),"No se pudo completar la operación.")));
+    }
     public record Setup(List<CapacityService.Member> people,List<CapacityService.Project> projects,LocalDate today){}
     public record MemberPlan(int[] minutes,String region){}
     public record Assignment(LocalDate date,String basis,List<CapacityService.RuleEdit> projects){}

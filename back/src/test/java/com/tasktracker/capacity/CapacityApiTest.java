@@ -136,6 +136,14 @@ class CapacityApiTest extends AuthTestSupport {
         assertEquals(past,contribution.pastMinutes());
         assertEquals(future,contribution.futureMinutes());
     }
+    @Test void overloadSaysWhichDayAndProjectsAndLongPeriodsAreAllowed(){
+        long a=member("OverNico"),p=project("Over Entel"),q=project("Over Soporte");
+        service.setRange(a,p,d("2027-01-04"),d("2028-06-30"),75); // más de un año
+        var conflict=assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->service.setRange(a,q,d("2028-03-06"),d("2028-03-10"),50));
+        assertEquals(409,conflict.getStatusCode().value());
+        assertEquals("OverNico quedaría en 125% el 06-03-2028 (Over Entel 75% + Over Soporte 50%). El máximo es 100%.",conflict.getReason());
+    }
     @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
         long a=member("OverviewNico"),b=member("OverviewFree"),c=member("OverviewNotListed"),p=project("Overview P");
         service.addToRoster(b);service.addToRoster(b);

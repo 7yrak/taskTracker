@@ -342,9 +342,20 @@ public class CapacityService {
             if(old.endsOn().isAfter(to))insertRange(member,project,to.plusDays(1),old.endsOn(),old.percent());
         }
         if(percent>0)insertRange(member,project,from,to,percent);
-        var check=board(from,to,member);
-        if(check.people().stream().flatMap(x->x.days().stream()).anyMatch(day->day.allocations().stream().mapToInt(Allocation::percent).sum()>100))
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"Esa persona quedaría con más de 100% en algún día de ese período.");
+        rejectOverload(member,from,to);
+    }
+    /** El tablero admite un año por consulta; un período más largo se revisa por tramos. */
+    private void rejectOverload(long member,LocalDate from,LocalDate to){
+        for(LocalDate cursor=from;!cursor.isAfter(to);cursor=cursor.plusDays(366)){
+            LocalDate end=cursor.plusDays(365).isAfter(to)?to:cursor.plusDays(365);
+            for(var person:board(cursor,end,member).people())for(var day:person.days()){
+                int total=day.allocations().stream().mapToInt(Allocation::percent).sum();
+                if(total<=100)continue;
+                var detail=day.allocations().stream().filter(a->a.percent()>0).map(a->a.project()+" "+a.percent()+"%").collect(Collectors.joining(" + "));
+                throw new ResponseStatusException(HttpStatus.CONFLICT,person.member().name()+" quedaría en "+total+"% el "
+                    +day.date().format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy"))+" ("+detail+"). El máximo es 100%.");
+            }
+        }
     }
     /** Replaces one assignment: its old period and project are released before applying the new values. */
     @Transactional
