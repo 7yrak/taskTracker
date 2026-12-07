@@ -44,6 +44,7 @@ export class LayoutComponent {
     { label: 'Proyectos',     icon: 'folder',        route: '/projects' },
     { label: 'Tareas',        icon: 'task_alt',      route: '/tasks' },
     ...(!this.kova.pilot ? [{ label: 'Capacidad', icon: 'date_range', route: '/capacity' }] : []),
+    ...(!this.kova.pilot ? [{ label: 'Incidentes', icon: 'report_problem', route: '/incidentes' }] : []),
     { label: 'Horas extras', icon: 'more_time', route: '/overtime' },
     { label: 'Equipo',        icon: 'group',         route: '/team' },
     { label: 'Recordatorios', icon: 'notifications', route: '/reminders' }
