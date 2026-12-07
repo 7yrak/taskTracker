@@ -33,7 +33,7 @@ public class KovaSecurity {
             throw new IllegalArgumentException("Invalid public UI URI");
         http.authorizeHttpRequests(a->a
             .requestMatchers("/","/index.html","/*.js","/*.css","/*.ico","/*.svg","/assets/**",
-                "/dashboard","/projects","/tasks","/incidents","/overtime","/team","/reminders","/acceso",
+                "/dashboard","/projects","/tasks","/overtime","/team","/reminders","/acceso",
                 "/auth/csrf","/auth/info","/oauth2/authorization/kova","/login/oauth2/code/kova").permitAll()
             .anyRequest().authenticated());
         http.csrf(c->c.csrfTokenRepository(new HttpSessionCsrfTokenRepository())

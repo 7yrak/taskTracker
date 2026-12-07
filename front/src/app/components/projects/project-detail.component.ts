@@ -16,7 +16,6 @@ import { TaskService } from '../../services/task.service';
 import { ProjectDetail } from '../../models/project.model';
 import { Member } from '../../models/member.model';
 import { Task, STATUS_LABELS, PRIORITY_LABELS } from '../../models/task.model';
-import { INCIDENT_STATUS_LABELS } from '../../models/incident.model';
 import { PROJECT_STATUS_LABELS, formatDateYmd } from '../../shared/task-ui-utils';
 import { TaskBulkDialogComponent } from '../shared/task-bulk-dialog/task-bulk-dialog.component';
 import { ProjectDialogComponent } from '../shared/project-dialog/project-dialog.component';
@@ -45,7 +44,6 @@ export class ProjectDetailComponent {
   readonly statusLabels = STATUS_LABELS;
   readonly priorityLabels = PRIORITY_LABELS;
   readonly projectStatusLabels = PROJECT_STATUS_LABELS;
-  readonly incidentStatusLabels = INCIDENT_STATUS_LABELS;
   readonly today = formatDateYmd(new Date());
   private id = 0;
   private loadSequence = 0;
@@ -77,8 +75,7 @@ export class ProjectDetailComponent {
       overdue:tasks.filter(t => this.overdue(t)).length,
       progress:tasks.length ? Math.round(tasks.reduce((sum,t) => sum + (this.done(t) ? 100 : t.progressActual || 0),0)/tasks.length) : 0,
       start:starts[0], end:ends.at(-1),
-      hours:Math.round(overtime.reduce((sum,e) => sum + e.hours,0)*100)/100,
-      openIncidents:this.data()?.incidents.filter(i => i.status !== 'CLOSED' && i.status !== 'CANCELLED').length ?? 0 };
+      hours:Math.round(overtime.reduce((sum,e) => sum + e.hours,0)*100)/100 };
   });
   nextTasks = computed(() => this.leaves().filter(t => !this.done(t) && t.status !== 'STOPPED')
     .sort((a,b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')).slice(0,5));

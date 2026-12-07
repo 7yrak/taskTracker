@@ -1,6 +1,6 @@
 # Presentación de las exportaciones
 
-Identidad de TaskTracker: azul atlántico `#0369a1`, tinta `#0c2e42` y hielo `#f0f9ff`. `ExcelReportStyle` comparte encabezados, filas alternadas, formato de impresión A4, fechas, numeración y colores semánticos en tareas, horas extras e incidentes. Se reutiliza Apache POI; no se agregan dependencias.
+Identidad de TaskTracker: azul atlántico `#0369a1`, tinta `#0c2e42` y hielo `#f0f9ff`. `ExcelReportStyle` comparte encabezados, filas alternadas, formato de impresión A4, fechas, numeración y colores semánticos en tareas y horas extras. Se reutiliza Apache POI; no se agregan dependencias.
 
 ## Vista de tareas
 
@@ -8,15 +8,15 @@ Identidad de TaskTracker: azul atlántico `#0369a1`, tinta `#0c2e42` y hielo `#f
 
 El frontend debe integrarse junto a este backend. El antiguo endpoint de respaldo CSV y su importación conservan el contrato existente. El Excel de la vista se presenta como informe; no reemplaza ese respaldo.
 
-## Horas extras e incidentes
+## Horas extras
 
-Se conservan los nombres de hojas, el orden de columnas y los encabezados en la primera fila para permitir su reimportación. Horas extras incorpora fechas Excel y horas con dos decimales; mantiene el total al final y todos los registros que se descargaban anteriormente. Incidentes conserva su hoja de instrucciones y las validaciones de listas.
+Se conservan los nombres de hojas, el orden de columnas y los encabezados en la primera fila para permitir su reimportación. Horas extras incorpora fechas Excel y horas con dos decimales; mantiene el total al final y todos los registros que se descargaban anteriormente.
 
 ## Verificación
 
-Java 21: `mvn -Dtest=TaskViewExcelApiTest,OvertimeExcelApiTest,IncidentExcelApiTest,HierarchyAndOvertimeApiTest test`.
+Java 21: `mvn -Dtest=TaskViewExcelApiTest,OvertimeExcelApiTest,HierarchyAndOvertimeApiTest test`.
 
-Las 20 pruebas cubren exportación por selección y orden, jerarquía, tipos de datos, autenticación, CSRF y los contratos de importación existentes. Para guardar ejemplos con datos ficticios, añadir `-Dexport.samples=<directorio>` a la ejecución de `TaskViewExcelApiTest`.
+Las pruebas cubren exportación por selección y orden, jerarquía, tipos de datos, autenticación, CSRF y los contratos de importación existentes. Para guardar ejemplos con datos ficticios, añadir `-Dexport.samples=<directorio>` a la ejecución de `TaskViewExcelApiTest`.
 
 El 2 de noviembre de 2026 se verificaron las descargas del frontend compilado en Chromium, escritorio de 1440 px y móvil de 390 px, temas claro y oscuro, y recuperación ante un fallo de exportación. Estas comprobaciones utilizaron respuestas simuladas; las pruebas Java utilizaron H2 aislada. Los tres tipos de PDF se renderizaron y revisaron, incluida la presencia de todos los registros y la numeración completa. Los Excel se abrieron y renderizaron con LibreOffice. No se modificaron datos ni configuración de producción.
 

@@ -22,30 +22,24 @@ public class CatalogService {
     static final Set<String> OPEN=Set.of("ABSENCE_TYPE","ROLE");
     private static final Map<String,Class<? extends OpenCode>> TYPES=Map.of(
         "PROJECT_STATUS",ProjectStatus.class,"TASK_STATUS",TaskStatus.class,"PRIORITY",TaskPriority.class,
-        "INCIDENT_STATUS",IncidentStatus.class,"ENVIRONMENT",IncidentEnvironment.class,"REMINDER_STATUS",ReminderStatus.class);
+        "REMINDER_STATUS",ReminderStatus.class);
     private static final Map<String,Set<String>> FACTORY=Map.of(
         "PROJECT_STATUS",Set.of("INITIATED","PLANNING","IN_PROGRESS","ON_HOLD","MONITORING","COMPLETED","CLOSED"),
         "TASK_STATUS",Set.of("TODO","IN_PROGRESS","IN_REVIEW","DONE","BLOCKED","STOPPED"),
         "PRIORITY",Set.of("LOW","MEDIUM","HIGH","CRITICAL"),
-        "INCIDENT_STATUS",Set.of("REGISTERED","DEVELOPMENT","CERT","QA_APPROVED","UAT","CLIENT_APPROVED","CLOSED","CANCELLED"),
-        "ENVIRONMENT",Set.of("DESA","CERT","UAT","PROD"),"REMINDER_STATUS",Set.of("PENDING","IN_PROGRESS","COMPLETED","OVERDUE"),
-        "EVIDENCE_TYPE",Set.of("INCIDENT","CORRECTION"));
+        "REMINDER_STATUS",Set.of("PENDING","IN_PROGRESS","COMPLETED","OVERDUE"));
     /** Restricciones antiguas de la base que solo aceptan los valores de fábrica (se intentan quitar al arrancar). */
     private static final Map<String,List<String>> CHECKS=Map.of(
         "PROJECT_STATUS",List.of("projects_status_check"),"TASK_STATUS",List.of("tasks_status_check"),
-        "PRIORITY",List.of("tasks_priority_check","incidents_priority_check"),
-        "INCIDENT_STATUS",List.of("incidents_status_check","incident_events_from_status_check","incident_events_to_status_check"),
-        "ENVIRONMENT",List.of("incidents_detected_environment_check"),"REMINDER_STATUS",List.of("reminders_status_check"));
+        "PRIORITY",List.of("tasks_priority_check"),
+        "REMINDER_STATUS",List.of("reminders_status_check"));
     /** Valores que el sistema asigna solo: no se pueden ocultar. */
     private static final Set<String> REQUIRED=Set.of("PROJECT_STATUS:INITIATED","PROJECT_STATUS:IN_PROGRESS","PROJECT_STATUS:COMPLETED",
-        "TASK_STATUS:TODO","TASK_STATUS:DONE","PRIORITY:MEDIUM","REMINDER_STATUS:PENDING","REMINDER_STATUS:COMPLETED",
-        "ENVIRONMENT:DESA","EVIDENCE_TYPE:INCIDENT");
+        "TASK_STATUS:TODO","TASK_STATUS:DONE","PRIORITY:MEDIUM","REMINDER_STATUS:PENDING","REMINDER_STATUS:COMPLETED");
     private static final Map<String,List<String>> USAGE=Map.of(
         "PROJECT_STATUS",List.of("projects.status"),"TASK_STATUS",List.of("tasks.status"),
-        "INCIDENT_STATUS",List.of("incidents.status","incident_events.from_status","incident_events.to_status"),
-        "PRIORITY",List.of("tasks.priority","incidents.priority"),"ENVIRONMENT",List.of("incidents.detected_environment"),
-        "REMINDER_STATUS",List.of("reminders.status"),"EVIDENCE_TYPE",List.of("incident_attachments.category"),
-        "ABSENCE_TYPE",List.of("capacity_absence.kind"),"ROLE",List.of("team_members.role"));
+        "PRIORITY",List.of("tasks.priority"),
+        "REMINDER_STATUS",List.of("reminders.status"),"ABSENCE_TYPE",List.of("capacity_absence.kind"),"ROLE",List.of("team_members.role"));
 
     private final JdbcTemplate db;
     public CatalogService(JdbcTemplate db){this.db=db;}
@@ -55,7 +49,7 @@ public class CatalogService {
     @EventListener(ApplicationReadyEvent.class)
     public void start(){
         for(var list:CHECKS.values())for(String check:list){
-            String table=check.startsWith("incident_events")?"incident_events":check.substring(0,check.indexOf('_'));
+            String table=check.substring(0,check.indexOf('_'));
             try{db.execute("ALTER TABLE IF EXISTS "+table+" DROP CONSTRAINT IF EXISTS "+check);}
             catch(org.springframework.dao.DataAccessException e){
                 org.slf4j.LoggerFactory.getLogger(CatalogService.class).warn("No se pudo quitar {}: {}",check,e.getMostSpecificCause().getMessage());
@@ -77,8 +71,9 @@ public class CatalogService {
     }
     public static boolean builtin(String catalog,String code){return FACTORY.getOrDefault(catalog,Set.of()).contains(code);}
 
+    /** Las listas de Incidentes pueden seguir en la base; ya no se muestran. */
     public List<Option> all(){
-        return db.query("SELECT catalog,code,label,color,letter,sort_order,active FROM catalog_option ORDER BY catalog,sort_order,label",
+        return db.query("SELECT catalog,code,label,color,letter,sort_order,active FROM catalog_option WHERE catalog NOT IN ('INCIDENT_STATUS','ENVIRONMENT','EVIDENCE_TYPE') ORDER BY catalog,sort_order,label",
             (r,i)->new Option(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getInt(6),r.getBoolean(7),builtin(r.getString(1),r.getString(2))));
     }
 
@@ -105,7 +100,7 @@ public class CatalogService {
         uniqueLabel(catalog,label,code);
         boolean active=edit.active()==null?current.active():edit.active();
         if(!active&&current.active()&&!OPEN.contains(catalog)){
-            if(catalog.equals("INCIDENT_STATUS")&&builtin(catalog,code)||REQUIRED.contains(catalog+":"+code))
+            if(REQUIRED.contains(catalog+":"+code))
                 fail(HttpStatus.CONFLICT,"El sistema usa este valor automáticamente: se puede renombrar, pero no ocultar.");
             int used=usage(catalog,code);
             if(used>0)fail(HttpStatus.CONFLICT,"No se puede ocultar porque está en uso (registros: "+used+"). Cámbialos primero.");

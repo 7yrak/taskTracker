@@ -27,7 +27,6 @@ class ProjectDetailAndBulkApiTest extends AuthTestSupport {
     @Autowired TaskRepository tasks;
     @Autowired ProjectRepository projects;
     @Autowired TeamMemberRepository members;
-    @Autowired IncidentRepository incidents;
     @Autowired OvertimeService overtime;
     @Autowired TaskService service;
 
@@ -97,13 +96,12 @@ class ProjectDetailAndBulkApiTest extends AuthTestSupport {
         var p=project(); var other=project(); var a=task(p,"Tarea de la ficha"); task(other,"No incluir");
         var assigned=member(); var registered=member(); a.setAssignees(new ArrayList<>(List.of(assigned))); tasks.save(a);
         p.setMembers(new HashSet<>(List.of(registered))); p.setStatus(ProjectStatus.CLOSED); projects.save(p);
-        var i=new Incident(); i.setProject(p); i.setTitle("Incidente de la ficha"); i.setDescription("Validación"); i.setReporter("Sergio"); i.setDetectedEnvironment(IncidentEnvironment.CERT); i.setPriority(TaskPriority.HIGH); incidents.save(i);
         overtime.save(null,new OvertimeRequest(p.getId(),LocalDate.of(2026,11,2),"Sergio","Certificación",new BigDecimal("2.25"),"Por confirmar",false));
         overtime.save(null,new OvertimeRequest(other.getId(),LocalDate.of(2026,11,2),"Sergio","Otro proyecto",BigDecimal.ONE,"Por confirmar",false));
         mvc.perform(get("/api/projects/"+p.getId()+"/detail").with(owner())).andExpect(status().isOk())
             .andExpect(jsonPath("$.project.status").value("CLOSED"))
             .andExpect(jsonPath("$.tasks.length()").value(1)).andExpect(jsonPath("$.tasks[0].id").value(a.getId()))
-            .andExpect(jsonPath("$.members.length()").value(2)).andExpect(jsonPath("$.incidents.length()").value(1))
+            .andExpect(jsonPath("$.members.length()").value(2))
             .andExpect(jsonPath("$.overtime.length()").value(1)).andExpect(jsonPath("$.overtime[0].hours").value(2.25));
     }
 

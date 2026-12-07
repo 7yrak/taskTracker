@@ -2,20 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { INCIDENT_STATUS_LABELS, IncidentStatus } from '../models/incident.model';
 import { PRIORITY_LABELS, STATUS_LABELS } from '../models/task.model';
 import { PROJECT_STATUSES, PROJECT_STATUS_COLORS, PROJECT_STATUS_LABELS, TASK_PRIORITIES, TASK_STATUSES } from '../shared/task-ui-utils';
 
 export interface CatalogOption { catalog: string; code: string; label: string; color: string; letter: string; sortOrder: number; active: boolean; builtin?: boolean }
 
 // Listas compartidas por las pantallas. Parten con los valores de fábrica y se reemplazan por los del mantenedor.
-export const INCIDENT_STATUSES = Object.keys(INCIDENT_STATUS_LABELS) as IncidentStatus[];
-export const ENVIRONMENTS: string[] = ['DESA', 'CERT', 'UAT', 'PROD'];
-export const ENVIRONMENT_LABELS: Record<string, string> = { DESA: 'DESA', CERT: 'CERT', UAT: 'UAT', PROD: 'PROD' };
 export const REMINDER_STATUSES: string[] = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE'];
 export const REMINDER_STATUS_LABELS: Record<string, string> = { PENDING: 'Pendiente', IN_PROGRESS: 'En Progreso', COMPLETED: 'Completado', OVERDUE: 'Vencido' };
-export const EVIDENCE_TYPES: string[] = ['INCIDENT', 'CORRECTION'];
-export const EVIDENCE_LABELS: Record<string, string> = { INCIDENT: 'Del incidente', CORRECTION: 'De la corrección' };
 export const ROLES: string[] = [];
 export const ABSENCE_TYPES: CatalogOption[] = ([
   ['VACACIONES', 'Vacaciones', '#FACC15', 'V'], ['LICENCIA', 'Licencia médica', '#F87171', 'L'],
@@ -46,9 +40,9 @@ export class CatalogService {
   private apply(options: CatalogOption[]) {
     const lists: [string, Record<string, string> | null, string[]][] = [
       ['PROJECT_STATUS', PROJECT_STATUS_LABELS, PROJECT_STATUSES], ['TASK_STATUS', STATUS_LABELS, TASK_STATUSES],
-      ['PRIORITY', PRIORITY_LABELS, TASK_PRIORITIES], ['INCIDENT_STATUS', INCIDENT_STATUS_LABELS, INCIDENT_STATUSES],
-      ['ENVIRONMENT', ENVIRONMENT_LABELS, ENVIRONMENTS], ['REMINDER_STATUS', REMINDER_STATUS_LABELS, REMINDER_STATUSES],
-      ['EVIDENCE_TYPE', EVIDENCE_LABELS, EVIDENCE_TYPES], ['ROLE', null, ROLES],
+      ['PRIORITY', PRIORITY_LABELS, TASK_PRIORITIES],
+      ['REMINDER_STATUS', REMINDER_STATUS_LABELS, REMINDER_STATUSES],
+      ['ROLE', null, ROLES],
     ];
     for (const [catalog, labels, codes] of lists) {
       const own = options.filter(o => o.catalog === catalog);

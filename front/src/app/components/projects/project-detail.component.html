@@ -14,7 +14,6 @@
     <div class="metric-grid">
       <article><span>Tareas ejecutables</span><strong>{{ summary().total }}</strong><small>{{ summary().done }} completadas · sin contar grupos</small></article>
       <article [class.alert-metric]="summary().overdue > 0"><span>Vencidas</span><strong>{{ summary().overdue }}</strong><small>{{ summary().blocked }} bloqueadas</small></article>
-      <article><span>Incidentes abiertos</span><strong>{{ summary().openIncidents }}</strong><small>{{ detail.incidents.length }} registrados en total</small></article>
       <article><span>Horas extras</span><strong>{{ summary().hours | number:'1.0-2' }} <small>h</small></strong><small>{{ detail.overtime.length }} registros</small></article>
     </div>
     <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms" class="project-tabs">
@@ -40,16 +39,8 @@
           </tbody></table></div>
         </div>
       </mat-tab>
-      <mat-tab label="Incidentes">
-        <div class="tab-content"><div class="section-toolbar"><h2>Seguimiento de incidentes</h2><a mat-stroked-button routerLink="/incidents" [queryParams]="{projectId:detail.project.id}">Gestionar incidentes<mat-icon>arrow_forward</mat-icon></a></div>
-          <div class="table-scroll"><table class="detail-table"><thead><tr><th>Incidente</th><th>Estado</th><th>Ambiente</th><th>Desarrollo</th><th>QA</th><th>Fecha objetivo</th></tr></thead><tbody>
-            @for(i of detail.incidents; track i.id) { <tr><td><strong>{{ i.title }}</strong><small class="table-note">#{{ i.id }} · {{ i.reporter }}</small></td><td>{{ incidentStatusLabels[i.status] }}</td><td>{{ i.detectedEnvironment }}</td><td>{{ i.developerName || 'Sin asignar' }}</td><td>{{ i.qaName || 'Sin asignar' }}</td><td>{{ i.dueDate ? (i.dueDate | date:'dd/MM/yyyy') : 'Sin fecha' }}</td></tr> }
-            @empty { <tr><td colspan="6" class="empty-text">No hay incidentes registrados en este proyecto.</td></tr> }
-          </tbody></table></div>
-        </div>
-      </mat-tab>
       <mat-tab label="Equipo">
-        <div class="tab-content"><h2>Personas vinculadas al proyecto</h2><p class="muted">Miembros del proyecto y responsables de sus tareas o incidentes.</p><div class="member-grid">
+        <div class="tab-content"><h2>Personas vinculadas al proyecto</h2><p class="muted">Miembros del proyecto y responsables de sus tareas.</p><div class="member-grid">
           @for(member of detail.members; track member.id) { <article class="member-card"><span class="avatar">{{ member.name.slice(0,1) }}</span><div><h3>{{ member.name }}</h3><p>{{ member.role || 'Miembro del equipo' }}</p><small>{{ memberTasks(member.id) }} tareas ejecutables asignadas</small></div></article> }
           @empty { <p class="empty-text">Todavía no hay personas vinculadas al proyecto.</p> }
         </div></div>

@@ -7,6 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 @Profile("kova")
 public class PilotFrontend {
-    @GetMapping({"/","/dashboard","/projects","/tasks","/incidents","/overtime","/team","/reminders","/acceso"})
+    @GetMapping({"/","/dashboard","/projects","/tasks","/overtime","/team","/reminders","/acceso"})
     String index() {return "forward:/index.html";}
 }

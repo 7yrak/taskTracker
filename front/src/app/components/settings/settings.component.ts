@@ -24,12 +24,9 @@ export class SettingsComponent implements OnInit {
     { group: 'Proyectos y tareas', items: [
       { id: 'PROJECT_STATUS', title: 'Estados de proyecto', hint: `${FIXED} Un estado nuevo cuenta como proyecto activo.`, color: true },
       { id: 'TASK_STATUS', title: 'Estados de tarea', hint: `${FIXED} Un estado nuevo cuenta como tarea sin terminar.` },
-      { id: 'PRIORITY', title: 'Prioridades', hint: `${FIXED} Se usan en tareas e incidentes.` },
+      { id: 'PRIORITY', title: 'Prioridades', hint: `${FIXED}` },
     ] },
-    { group: 'Incidentes y recordatorios', items: [
-      { id: 'INCIDENT_STATUS', title: 'Estados de incidente', hint: `${FIXED} Un estado nuevo es una pausa fuera del flujo: desde él se retoma la etapa anterior.` },
-      { id: 'ENVIRONMENT', title: 'Ambientes', hint: FIXED },
-      { id: 'EVIDENCE_TYPE', title: 'Tipos de evidencia', hint: FIXED },
+    { group: 'Recordatorios', items: [
       { id: 'REMINDER_STATUS', title: 'Estados de recordatorio', hint: FIXED },
     ] },
     { group: 'Equipo y capacidad', items: [

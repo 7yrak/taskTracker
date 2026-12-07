@@ -21,10 +21,9 @@ La pantalla **Configuración** (`/settings`, API `/api/catalogs`, migración `V4
 | Lista | Qué se puede hacer |
 |---|---|
 | Tipos de ausencia, roles del equipo | Agregar, renombrar, ordenar, ocultar y borrar (si no están en uso) |
-| Estados de proyecto, tarea y recordatorio; prioridades; ambientes; tipos de evidencia | Renombrar, ordenar y ocultar (si no están en uso y el sistema no depende del valor) |
-| Estados de incidente | Renombrar y ordenar |
+| Estados de proyecto, tarea y recordatorio; prioridades | Renombrar, ordenar y ocultar (si no están en uso y el sistema no depende del valor) |
 
-Los valores con lógica asociada no se agregan: un estado nuevo necesita definir qué hace. También se administran ahí la jornada base, los feriados excepcionales y las horas por proyecto. Los Excel de tareas e incidentes generados en el servidor siguen usando los nombres originales.
+Los valores con lógica asociada no se agregan: un estado nuevo necesita definir qué hace. También se administran ahí la jornada base, los feriados excepcionales y las horas por proyecto. Los Excel de tareas generados en el servidor siguen usando los nombres originales.
 
 ## Calendario y disponibilidad
 
