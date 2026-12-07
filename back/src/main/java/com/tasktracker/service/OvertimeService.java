@@ -29,6 +29,12 @@ public class OvertimeService {
   if(r.sentToManagement()!=null) e.setSentToManagement(r.sentToManagement());
   return dto(entries.save(e));
  }
+ public List<OvertimeDTO> setSent(List<Long> ids, boolean sent) {
+  var found = entries.findAllById(new HashSet<>(ids));
+  if (found.size() != new HashSet<>(ids).size()) throw new NoSuchElementException("Registro no encontrado");
+  found.forEach(e -> e.setSentToManagement(sent));
+  return found.stream().map(this::dto).toList();
+ }
  public void delete(Long id) { entries.delete(entries.findById(id).orElseThrow(()->new NoSuchElementException("Registro no encontrado"))); }
  private OvertimeDTO dto(OvertimeEntry e) { return new OvertimeDTO(e.getId(),e.getProject().getId(),e.getProject().getName(),e.getDate(),e.getPerson(),e.getTopic(),e.getHours(),e.getClient()==null || e.getClient().isBlank()?"Por confirmar":e.getClient(),e.isSentToManagement()); }
  @Transactional(readOnly=true)

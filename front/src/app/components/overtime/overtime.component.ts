@@ -60,7 +60,7 @@ export class OvertimeComponent implements OnInit {
   entries: Entry[] = [];
   projects: Project[] = [];
   members: Member[] = [];
-  columns = ['date', 'person', 'hours', 'topic', 'project', 'status', 'actions'];
+  columns = ['select', 'date', 'person', 'hours', 'topic', 'project', 'status', 'actions'];
   projectFilter: number | null = null;
   options(keep?: number | string | null) { return openProjects(this.projects, keep); }
   personFilter = '';
@@ -76,6 +76,55 @@ export class OvertimeComponent implements OnInit {
   form: Entry = this.empty();
   editingId: number | null = null;
   inlineId: number | null = null;
+  private selected = new Set<number>();
+  /** Solo cuenta lo que se ve: un filtro nunca deja cambios sobre filas ocultas. */
+  get selection() {
+    return this.filtered.filter((e) => this.selected.has(e.id!));
+  }
+  get selectionHours() {
+    return Math.round(this.selection.reduce((sum, e) => sum + Number(e.hours), 0) * 100) / 100;
+  }
+  get allSelected() {
+    return !!this.filtered.length && this.selection.length === this.filtered.length;
+  }
+  isSelected(entry: Entry) {
+    return this.selected.has(entry.id!);
+  }
+  toggle(entry: Entry) {
+    if (!this.selected.delete(entry.id!)) this.selected.add(entry.id!);
+  }
+  toggleAll() {
+    const select = !this.allSelected;
+    this.selected.clear();
+    if (select) for (const e of this.filtered) this.selected.add(e.id!);
+  }
+  clearSelection() {
+    this.selected.clear();
+  }
+  async setSent(sent: boolean) {
+    const ids = this.selection.filter((e) => e.sentToManagement !== sent).map((e) => e.id!);
+    if (!ids.length || this.busy) return;
+    this.busy = true;
+    this.error = '';
+    this.success = '';
+    try {
+      const saved = await firstValueFrom(
+        this.http.put<Entry[]>(`${this.base}/status`, { ids, sentToManagement: sent }),
+      );
+      const byId = new Map(saved.map((e) => [e.id, e]));
+      this.entries = this.entries.map((e) => byId.get(e.id) ?? e);
+      this.selected.clear();
+      this.success = `${saved.length} ${saved.length === 1 ? 'registro marcado' : 'registros marcados'} como ${sent ? 'Enviada' : 'Pendiente'}.`;
+    } catch (e: any) {
+      this.error = e.error?.message || 'No se pudo cambiar el estado';
+    } finally {
+      this.busy = false;
+      this.change.markForCheck();
+    }
+  }
+  canSet(sent: boolean) {
+    return !this.busy && this.inlineId === null && this.selection.some((e) => e.sentToManagement !== sent);
+  }
   empty(): Entry {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -317,6 +366,7 @@ export class OvertimeComponent implements OnInit {
         this.http.post<Entry[]>(`${this.base}/import/excel`, data),
       );
       this.clearFilters();
+      this.clearSelection();
       this.success = `Carga completa: ${this.entries.length} registros. Se reemplazaron todas las horas anteriores.`;
     } catch (e: any) {
       this.error = e.error?.message || 'No se pudo cargar el Excel. Se conservaron las horas anteriores.';
