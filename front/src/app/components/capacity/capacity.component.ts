@@ -18,6 +18,7 @@ interface Forecast {project:Project;assignedInWeek:number;planned:number;remaini
 interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;endsOn:string;percent:number}
 interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
 interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[];todayStatus:string;backOn:string|null;upcoming:AbsenceRow[]}
+interface Share {projectId:number;percent:number;top:number;height:number;ink:string}
 interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;excessMinutes:number;finish:string|null;contributions:{memberId:number;name:string;pastMinutes:number;futureMinutes:number}[]}
 interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[];others:Member[]}
 type View='project'|'monthly'|'daily'|'annual'|'availability'|'absences';
@@ -54,6 +55,7 @@ export class CapacityComponent {
     private readonly titles=new WeakMap<Day,string>();
     private readonly styles=new WeakMap<Day,Record<string,string>>();
     private readonly weekdays=new Map<string,string>();
+    private readonly shares=new WeakMap<Day,Share[]>();
     newPerson=0;
     sel:{memberId:number;a:number;b:number}|null=null; dragging=false;
     rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];editingRange:number|null=null;
@@ -178,6 +180,21 @@ export class CapacityComponent {
         if(acc<100)parts.push('transparent '+acc+'% 100%');
         return {background:'linear-gradient(to bottom,'+parts.join(',')+')'};
     }
+    /** Porcentaje escrito sobre cada franja de color, en la misma posición que la franja. */
+    cellShares(d:Day){
+        let list=this.shares.get(d);
+        if(!list){
+            list=[];let top=0;
+            for(const a of d.available?d.allocations:[]){
+                const height=Math.min(100,top+a.percent)-top;
+                if(height>0)list.push({projectId:a.projectId,percent:a.percent,top,height,ink:this.inkOn(this.colorOf(a.projectId))});
+                top+=height;
+            }
+            this.shares.set(d,list);
+        }
+        return list;
+    }
+    inkOn(color:string){const n=parseInt(color.slice(1),16);return (n>>16)*0.299+((n>>8)&255)*0.587+(n&255)*0.114>140?'#111827':'#ffffff';}
     cellTitle(p:Person,d:Day){
         let title=this.titles.get(d);
         if(title===undefined){title=this.buildTitle(p,d);this.titles.set(d,title);}
@@ -301,7 +318,7 @@ export class CapacityComponent {
     kindName(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.label??k;}
     kindCode(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.letter||'O';}
     kindColor(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.color||'#94a3b8';}
-    kindInk(k:string){const n=parseInt(this.kindColor(k).slice(1),16);return (n>>16)*0.299+((n>>8)&255)*0.587+(n&255)*0.114>140?'#111827':'#ffffff';}
+    kindInk(k:string){return this.inkOn(this.kindColor(k));}
     spanName(a:AbsenceRow){
         if(a.fromMinute===0&&a.toMinute===1440)return 'Día completo';
         if(a.toMinute===1440)return 'Medio día (tarde)';

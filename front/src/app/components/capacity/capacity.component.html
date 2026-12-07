@@ -117,7 +117,7 @@
                 @for(d of p.days;track d.date;let i=$index){
                   <td class="cell" [class.off]="!d.available&&!d.absences.length" [style.--kind]="d.absences.length?kindColor(d.absences[0]):null" [style.--ink]="d.absences.length?kindInk(d.absences[0]):null" [class.away]="!d.available&&d.absences.length" [class.holiday]="isHoliday(d)" [class.over]="d.overload>0" [class.today]="d.date===now()" [class.sel]="isSel(p,i)"
                       [style]="cellStyle(d)" [attr.title]="cellTitle(p,d)"
-                      (mousedown)="startSel(p,i,$event)" (mouseenter)="overSel(p,i)">@if(d.absences.length){<b class="code">{{kindCode(d.absences[0])}}</b>}@else if(isHoliday(d)){<b class="code">F</b>}</td>
+                      (mousedown)="startSel(p,i,$event)" (mouseenter)="overSel(p,i)">@for(s of cellShares(d);track s.projectId){<span class="share" [class.partial]="d.absences.length" [style.top.%]="s.top" [style.height.%]="s.height" [style.color]="s.ink">{{s.percent}}%</span>}@if(d.absences.length){<b class="code">{{kindCode(d.absences[0])}}</b>}@else if(isHoliday(d)){<b class="code">F</b>}</td>
                 }
               </tr>
             }
