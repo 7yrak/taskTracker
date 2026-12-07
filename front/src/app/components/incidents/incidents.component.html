@@ -153,7 +153,14 @@
                 </select>
               </td>
               <td><span class="priority" [attr.data-p]="i.row.priority">{{ i.row.priority ?? '—' }}</span></td>
-              <td>{{ i.row.assignee || '—' }}</td>
+              <td>
+                <select class="responsible" [attr.aria-label]="'Responsable de ' + i.row.number" [disabled]="busy()"
+                  (change)="setResponsible(i.row, $any($event.target).value)">
+                  <option value="" [selected]="!i.row.assignee">— Sin responsable</option>
+                  @if (i.row.assignee && !i.assigneeId) { <option value="text" selected>{{ i.row.assignee }} (planilla)</option> }
+                  @for (m of members(); track m.id) { <option [value]="m.id" [selected]="m.id === i.assigneeId">{{ m.name }}</option> }
+                </select>
+              </td>
               <td class="date">{{ i.row.openedAt | date: 'dd-MM-yy HH:mm' }}</td>
               <td class="date" [class.overdue]="overdue(i.row)">{{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}<small>{{ remaining(i.row) }}</small></td>
             </tr>
@@ -161,7 +168,6 @@
               <tr class="detail">
                 <td colspan="7">
                   <div class="edit">
-                    <label>Responsable <input [(ngModel)]="assignee" maxlength="160" /></label>
                     <label>Prioridad <input type="number" min="1" max="9" [(ngModel)]="priority" /></label>
                     <label class="wide">Comentario de seguimiento <textarea rows="2" maxlength="2500" [(ngModel)]="comment"></textarea></label>
                     <button mat-flat-button (click)="save(i.row)" [disabled]="busy()">Guardar</button>

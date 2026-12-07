@@ -24,8 +24,10 @@ class ProductionIncidentTest extends AuthTestSupport {
     @Autowired ProductionIncidentService service;
 
     @BeforeEach void schema() {
-        new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V5__incidentes_productivos.sql")).execute(source);
+        new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V5__incidentes_productivos.sql"),
+            new FileSystemResource("src/main/resources/db/migration/V6__incidentes_responsable.sql")).execute(source);
         db.update("DELETE FROM prod_incident");
+        db.update("DELETE FROM team_members");
     }
 
     /** Filas {número, estado, responsable}. */
@@ -60,7 +62,7 @@ class ProductionIncidentTest extends AuthTestSupport {
 
     @Test void secondLoadShowsDifferencesAndKeepsManualChangesUnlessChosen() throws Exception {
         load(excel(new String[]{"1", "Open", "Ana"}, new String[]{"2", "Open", "Ana"}));
-        service.edit("1", new ProductionIncidentService.Edit("Restored", null, null, "Quedó resuelto"));
+        service.edit("1", new ProductionIncidentService.Edit("Restored", null, null, "Quedó resuelto", null));
 
         var preview = service.preview(excel(new String[]{"1", "Open", "Ana"}, new String[]{"3", "Open", ""}));
         var changed = item(preview, "1");
@@ -80,6 +82,36 @@ class ProductionIncidentTest extends AuthTestSupport {
         assertEquals("Quedó resuelto", saved.get("1").lastComment());
         assertEquals("Closed", saved.get("2").row().status());
         assertEquals(LocalDateTime.of(2026, 12, 2, 18, 13, 38), saved.get("3").row().openedAt());
+    }
+
+    private long member(String name) {
+        db.update("INSERT INTO team_members(name,email) VALUES (?,?)", name, UUID.randomUUID() + "@example.test");
+        return db.queryForObject("SELECT id FROM team_members WHERE name=?", Long.class, name);
+    }
+    private ProductionIncidentService.Incident saved(String number) {
+        return service.list().stream().filter(i -> i.row().number().equals(number)).findFirst().orElseThrow();
+    }
+
+    @Test void responsibleComesFromTheTeamWhenThePersonIsThere() throws Exception {
+        long sergio = member("Sergio Fica"), susana = member("Susana Antilaf");
+        String[][] file = {{"1", "Open", "Fica Troncoso, Sergio Javier"}, {"2", "Open", "Gamboa 0, Jaime"}};
+        load(excel(file));
+        assertEquals(sergio, saved("1").assigneeId());
+        assertEquals("Sergio Fica", saved("1").row().assignee());
+        assertNull(saved("2").assigneeId());
+        assertEquals("Gamboa 0, Jaime", saved("2").row().assignee());
+        assertEquals("SAME", item(service.preview(excel(file)), "1").kind());
+
+        service.edit("2", new ProductionIncidentService.Edit(null, null, null, null, susana));
+        var diff = item(service.preview(excel(file)), "2").diffs().get(0);
+        assertEquals("Susana Antilaf", diff.current());
+        assertTrue(diff.manual());
+        load(excel(file));
+        assertEquals(susana, saved("2").assigneeId());
+
+        db.update("DELETE FROM team_members WHERE id=?", susana);
+        assertNull(saved("2").assigneeId());
+        assertEquals("Susana Antilaf", saved("2").row().assignee());
     }
 
     @Test void sameFileAgainHasNoDifferences() throws Exception {

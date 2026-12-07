@@ -6,12 +6,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api.config';
+import { Member } from '../../models/member.model';
+import { MemberService } from '../../services/member.service';
 
 interface Row {
   number: string; status: string; priority: number | null; assignee: string; summary: string;
   openedAt: string | null; modifiedAt: string | null; targetAt: string | null;
 }
-interface Incident { row: Row; lastComment: string }
+interface Incident { row: Row; lastComment: string; assigneeId: number | null }
 interface Entry { at: string; detail: string; comment: boolean }
 interface Diff { field: string; current: string; file: string; manual: boolean }
 interface Item { kind: 'NEW' | 'CHANGED' | 'SAME' | 'MISSING'; row: Row; diffs: Diff[]; warnings: string[] }
@@ -47,6 +49,8 @@ const QUICK: { id: Quick; label: string; icon: string; match: (row: Row) => bool
 export class IncidentsComponent implements OnInit {
   private http = inject(HttpClient);
   private base = `${API_BASE_URL}/production-incidents`;
+  private membersApi = inject(MemberService);
+  members = signal<Member[]>([]);
 
   readonly fields = FIELD_LABELS;
   incidents = signal<Incident[]>([]);
@@ -69,7 +73,6 @@ export class IncidentsComponent implements OnInit {
 
   selected = signal<string | null>(null);
   log = signal<Entry[]>([]);
-  assignee = '';
   priority: number | null = null;
   comment = '';
 
@@ -131,7 +134,19 @@ export class IncidentsComponent implements OnInit {
     return ({ Open: 'open', 'Work In Progress': 'progress', Reopen: 'reopen', Restored: 'done', Closed: 'closed' } as Record<string, string>)[status] ?? 'closed';
   }
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+    this.membersApi.getAll().subscribe({
+      next: members => this.members.set([...members].sort((a, b) => a.name.localeCompare(b.name, 'es'))),
+      error: e => this.fail(e),
+    });
+  }
+
+  /** value: id de la persona, '' para dejar sin responsable. */
+  setResponsible(row: Row, value: string) {
+    if (value === 'text') return;
+    this.run(() => this.update(row.number, value ? { memberId: Number(value) } : { assignee: '' }));
+  }
 
   label(status: string) { return STATUS_LABELS[status] ?? status; }
   overdue(row: Row) { return isOverdue(row); }
@@ -154,7 +169,7 @@ export class IncidentsComponent implements OnInit {
   }
 
   private async openDetail(row: Row) {
-    this.assignee = row.assignee; this.priority = row.priority; this.comment = '';
+    this.priority = row.priority; this.comment = '';
     this.log.set([]);
     this.selected.set(row.number);
     this.log.set(await firstValueFrom(this.http.get<Entry[]>(`${this.base}/${encodeURIComponent(row.number)}/log`)));
@@ -175,7 +190,7 @@ export class IncidentsComponent implements OnInit {
   setStatus(row: Row, status: string) { this.run(() => this.update(row.number, { status })); }
 
   save(row: Row) {
-    this.run(() => this.update(row.number, { assignee: this.assignee, priority: this.priority, comment: this.comment }));
+    this.run(() => this.update(row.number, { priority: this.priority, comment: this.comment }));
   }
 
   upload(event: Event) {

@@ -57,3 +57,4 @@ select.pill option { background: var(--bg-card); color: var(--text-primary); }
   background: color-mix(in srgb, var(--tone) 18%, transparent); }
 .priority[data-p='1'] { --tone: #dc2626; }
 .priority[data-p='2'] { --tone: #ea580c; }
+select.responsible { max-width: 290px; }
