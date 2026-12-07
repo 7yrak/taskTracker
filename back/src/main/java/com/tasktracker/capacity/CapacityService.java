@@ -15,8 +15,29 @@ public class CapacityService {
     static final ZoneId CHILE=ZoneId.of("America/Santiago");
     // 42 h semanales (Ley 21.561, desde abril de 2026): 8 h 24 min de lunes a viernes. Editable por persona.
     static final int[] DEFAULT={504,504,504,504,504,0,0};
-    private static final Map<String,String> ABSENCE_LABELS=Map.of("VACACIONES","Vacaciones","LICENCIA","Licencia médica",
-        "ADMINISTRATIVO","Día administrativo","PERMISO","Permiso","OTRA","Otra ausencia");
+    /** Nombres vigentes de los tipos de ausencia (mantenedor de Configuración). */
+    public Map<String,String> absenceLabels(){
+        var labels=new HashMap<String,String>();
+        db.query("SELECT code,label FROM catalog_option WHERE catalog='ABSENCE_TYPE'",r->{labels.put(r.getString(1),r.getString(2));});
+        return labels;
+    }
+    public int[] defaultWeek(){
+        return db.query("SELECT mon,tue,wed,thu,fri,sat,sun FROM capacity_default_week WHERE id=1",
+            (r,i)->new int[]{r.getInt(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7)})
+            .stream().findFirst().orElse(DEFAULT.clone());
+    }
+    @Transactional
+    public void setDefaultWeek(int[] m){
+        if(m==null||m.length!=7||Arrays.stream(m).anyMatch(x->x<0||x>1440))bad("Jornada inválida.");
+        db.update("DELETE FROM capacity_default_week");
+        db.update("INSERT INTO capacity_default_week VALUES(1,?,?,?,?,?,?,?)",m[0],m[1],m[2],m[3],m[4],m[5],m[6]);
+    }
+    @Transactional
+    public void resetMember(long person){lock("team_members",person);db.update("DELETE FROM capacity_member WHERE member_id=?",person);}
+    @Transactional
+    public void clearProject(long project){lock("projects",project);db.update("DELETE FROM capacity_project WHERE project_id=?",project);}
+    @Transactional
+    public void removeHoliday(LocalDate date,String region){checkDate(date);db.update("DELETE FROM capacity_close WHERE closed_on=? AND region=?",date,region);}
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
     public record Member(long id,String name,int[] minutes,String region){}
@@ -26,28 +47,31 @@ public class CapacityService {
     public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute){}
     record Closing(LocalDate date,String region,String label){}
     public record Allocation(long projectId,String project,int percent,int minutes){}
-    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences){}
+    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences,int away){}
     public record Person(Member member,List<Day> days){}
-    public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented){}
+    public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented,Map<String,String> absenceLabels){}
     public record CopyItem(long memberId,String name,int rules,int minutes,int daysUnavailable,boolean alreadyPlanned){}
     public record ProjectPlan(int effortMinutes,LocalDate startsOn){}
     public record RuleEdit(long projectId,int percent){}
     public record RangeItem(long id,long memberId,long projectId,LocalDate startsOn,LocalDate endsOn,int percent){}
     public record Segment(long projectId,String project,LocalDate startsOn,LocalDate endsOn,int percent){}
     public record Availability(Member member,LocalDate assignedUntil,LocalDate freeFrom,boolean freeBeyondHorizon,int freePercentToday,
-                               int availableMinutes30,int freeMinutes30,List<Segment> segments){}
+                               int availableMinutes30,int freeMinutes30,List<Segment> segments,
+                               String todayStatus,LocalDate backOn,List<Absence> upcoming){}
+    /** consumed: asignado hasta ayer; planned: de hoy en adelante; remaining: sin asignar; excess: asignado sobre las horas totales. */
     public record ProjectProgress(long projectId,String name,int effortMinutes,LocalDate startsOn,int consumedMinutes,int plannedMinutes,
-                                  int remainingMinutes,LocalDate finish,List<Contribution> contributions){}
+                                  int remainingMinutes,int excessMinutes,LocalDate finish,List<Contribution> contributions){}
     public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects,List<Member> others){}
-    public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,List<Contribution> contributions){}
-    public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes){}
+    public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,int past,int future,List<Contribution> contributions){}
+    public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes,int pastMinutes,int futureMinutes){}
     static LocalDate today(){return LocalDate.now(CHILE);}
     public List<Member> members(){
+        int[] base=defaultWeek();
         return db.query("""
           SELECT m.id,m.name,c.mon,c.tue,c.wed,c.thu,c.fri,c.sat,c.sun,c.region
           FROM team_members m LEFT JOIN capacity_member c ON m.id=c.member_id ORDER BY m.name,m.id
           """,(r,i)->new Member(r.getLong(1),r.getString(2),
-          r.getObject(3)==null?DEFAULT.clone():new int[]{r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getInt(8),r.getInt(9)},
+          r.getObject(3)==null?base.clone():new int[]{r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getInt(8),r.getInt(9)},
           Optional.ofNullable(r.getString(10)).orElse("CL")));
     }
     public List<Project> projects(){
@@ -80,6 +104,7 @@ public class CapacityService {
     public Board board(LocalDate start,LocalDate end,Long onlyMember){
         validateRange(start,end,366);
         var everyone=members();
+        var absenceNames=absenceLabels();
         var projs=projects();
         var names=projs.stream().collect(Collectors.toMap(Project::id,Project::name));
         var grouped=rules(CapacityMath.monday(start),end).stream().collect(Collectors.groupingBy(r->new Key(r.memberId(),r.date(),r.basis())));
@@ -106,7 +131,7 @@ public class CapacityService {
                 int available=closed==null?work-CapacityMath.unavailable(work,spans):0;
                 List<String> kinds=closed==null&&work>0?absent.stream().map(Absence::kind).distinct().toList():List.of();
                 String status=closed!=null?"Feriado · "+closed:work==0?"Sin jornada":kinds.isEmpty()?"":
-                    kinds.stream().map(k->ABSENCE_LABELS.getOrDefault(k,k)).collect(Collectors.joining(", "))+(available>0?" (parcial)":"");
+                    kinds.stream().map(k->absenceNames.getOrDefault(k,k)).collect(Collectors.joining(", "))+(available>0?" (parcial)":"");
                 var effective=new TreeMap<Long,Integer>();
                 for(var range:rangesByPerson.getOrDefault(member.id(),List.of()))
                     if(!d.isBefore(range.startsOn())&&!d.isAfter(range.endsOn()))effective.put(range.projectId(),range.percent());
@@ -119,11 +144,11 @@ public class CapacityService {
                     var entry=entries.get(pos); allocations.add(new Allocation(entry.getKey(),names.get(entry.getKey()),entry.getValue(),mins[pos]));
                 }
                 int assigned=Arrays.stream(mins).sum();
-                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations,kinds));
+                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations,kinds,kinds.isEmpty()?0:work-available));
             }
             rows.add(new Person(member,days));
         }
-        return new Board(start,end,projs,rows,dates.stream().map(LocalDate::getYear).distinct().allMatch(ChileHolidays::documented));
+        return new Board(start,end,projs,rows,dates.stream().map(LocalDate::getYear).distinct().allMatch(ChileHolidays::documented),absenceNames);
     }
     public List<Long> roster(){return db.queryForList("SELECT member_id FROM capacity_roster",Long.class);}
     @Transactional
@@ -176,7 +201,7 @@ public class CapacityService {
     @Transactional
     public void addAbsence(Absence a){
         lock("team_members",a.memberId()); validateRange(a.startsOn(),a.endsOn(),366);
-        if(a.kind()==null||!Set.of("VACACIONES","LICENCIA","ADMINISTRATIVO","PERMISO","OTRA").contains(a.kind())
+        if(a.kind()==null||db.queryForObject("SELECT COUNT(*) FROM catalog_option WHERE catalog='ABSENCE_TYPE' AND code=? AND active=TRUE",Integer.class,a.kind())==0
             ||a.fromMinute()<0||a.toMinute()>1440||a.toMinute()<=a.fromMinute())bad("Tramo de ausencia inválido.");
         db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",
             a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute());
@@ -240,11 +265,12 @@ public class CapacityService {
     public Forecast forecast(long id,LocalDate week,LocalDate through){
         checkDate(week); checkDate(through);
         var conf=projects().stream().filter(x->x.id()==id).findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-        LocalDate from=conf.startsOn()==null?CapacityMath.monday(week):conf.startsOn();
+        LocalDate from=countingStart(id,conf.startsOn()==null?CapacityMath.monday(week):conf.startsOn());
         LocalDate first=CapacityMath.monday(week), last=first.plusDays(6);
         var bw=board(first,last,null);
         var names=new LinkedHashMap<Long,String>();
         var weekly=new HashMap<Long,Integer>(); var totals=new HashMap<Long,Integer>();
+        var past=new HashMap<Long,Integer>(); var future=new HashMap<Long,Integer>(); LocalDate today=today();
         for(var p:bw.people()){
             int value=0;
             for(var d:p.days())for(var x:d.allocations())if(x.projectId()==id)value+=x.minutes();
@@ -254,33 +280,54 @@ public class CapacityService {
         }
         int target=conf.effortMinutes()==null?0:conf.effortMinutes(), remaining=target;
         LocalDate finish=null;
-        if(target>0&&!through.isBefore(from)){
-            validateRange(from,through,366*3);
-            for(LocalDate cursor=from;!cursor.isAfter(through)&&remaining>0;){
+        // Después de la última asignación no queda nada que sumar.
+        LocalDate lastAssigned=lastAssigned(id);
+        if(lastAssigned!=null&&lastAssigned.isBefore(through))through=lastAssigned;
+        if(target>0&&lastAssigned!=null&&!through.isBefore(from)){
+            validateRange(from,through,366*8);
+            for(LocalDate cursor=from;!cursor.isAfter(through);){
                 LocalDate end=cursor.plusDays(365); if(end.isAfter(through))end=through;
                 var b=board(cursor,end,null);
-                for(int i=0;i<=ChronoUnit.DAYS.between(cursor,end)&&remaining>0;i++){
+                for(int i=0;i<=ChronoUnit.DAYS.between(cursor,end);i++){
                     var weights=new int[b.people().size()];
                     for(int j=0;j<weights.length;j++){
                         var person=b.people().get(j);
                         weights[j]=person.days().get(i).allocations().stream().filter(a->a.projectId()==id).mapToInt(Allocation::minutes).sum();
+                    }
+                    var bucket=cursor.plusDays(i).isBefore(today)?past:future;
+                    for(int j=0;j<weights.length;j++)if(weights[j]>0){
+                        var person=b.people().get(j).member();
+                        names.putIfAbsent(person.id(),person.name());
+                        bucket.merge(person.id(),weights[j],Integer::sum);
                     }
                     int sum=Arrays.stream(weights).sum();
                     int use=Math.min(remaining,sum);
                     var split=CapacityMath.proportional(use,weights);
                     for(int j=0;j<split.length;j++)if(split[j]>0){
                         var person=b.people().get(j).member();
-                        names.putIfAbsent(person.id(),person.name());
                         totals.merge(person.id(),split[j],Integer::sum);
                     }
                     remaining-=use;
-                    if(remaining==0)finish=cursor.plusDays(i);
+                    if(use>0&&remaining==0)finish=cursor.plusDays(i);
                 }
                 cursor=end.plusDays(1);
             }
         }
-        var contribution=names.entrySet().stream().map(e->new Contribution(e.getKey(),e.getValue(),weekly.getOrDefault(e.getKey(),0),totals.getOrDefault(e.getKey(),0))).toList();
-        return new Forecast(conf,weekly.values().stream().mapToInt(Integer::intValue).sum(),target-remaining,remaining,finish,contribution);
+        var contribution=names.entrySet().stream().map(e->new Contribution(e.getKey(),e.getValue(),weekly.getOrDefault(e.getKey(),0),totals.getOrDefault(e.getKey(),0),
+            past.getOrDefault(e.getKey(),0),future.getOrDefault(e.getKey(),0))).toList();
+        return new Forecast(conf,sum(weekly),target-remaining,remaining,finish,sum(past),sum(future),contribution);
+    }
+    private static int sum(Map<Long,Integer> minutes){return minutes.values().stream().mapToInt(Integer::intValue).sum();}
+    /** Lo asignado antes de la fecha de inicio del proyecto también cuenta. */
+    private LocalDate countingStart(long project,LocalDate configured){
+        var first=db.queryForList("SELECT starts_on FROM capacity_range WHERE project_id=? UNION ALL SELECT effective_date FROM capacity_rule WHERE project_id=? AND percentage>0 ORDER BY 1",LocalDate.class,project,project);
+        return !first.isEmpty()&&first.getFirst().isBefore(configured)?first.getFirst():configured;
+    }
+    private LocalDate lastAssigned(long project){
+        LocalDate range=db.queryForObject("SELECT max(ends_on) FROM capacity_range WHERE project_id=?",LocalDate.class,project);
+        LocalDate rule=db.queryForObject("SELECT max(effective_date) FROM capacity_rule WHERE project_id=? AND percentage>0",LocalDate.class,project);
+        LocalDate ruled=rule==null?null:rule.plusDays(6);
+        return range==null||ruled!=null&&ruled.isAfter(range)?ruled:range;
     }
     /** Assigns a percentage of one person's day to a project for a date range; percent 0 clears the project in that range. */
     @Transactional
@@ -299,6 +346,16 @@ public class CapacityService {
         if(check.people().stream().flatMap(x->x.days().stream()).anyMatch(day->day.allocations().stream().mapToInt(Allocation::percent).sum()>100))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Esa persona quedaría con más de 100% en algún día de ese período.");
     }
+    /** Replaces one assignment: its old period and project are released before applying the new values. */
+    @Transactional
+    public void updateRange(long id,long project,LocalDate from,LocalDate to,int percent){
+        if(percent<1||percent>100)bad("El porcentaje debe estar entre 1 y 100.");
+        var owner=db.queryForList("SELECT member_id FROM capacity_range WHERE id=?",Long.class,id);
+        if(owner.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa asignación ya no existe.");
+        lock("team_members",owner.getFirst());
+        deleteRange(id);
+        setRange(owner.getFirst(),project,from,to,percent);
+    }
     @Transactional
     public void deleteRange(long id){db.update("DELETE FROM capacity_range WHERE id=?",id);}
     private void insertRange(long m,long p,LocalDate from,LocalDate to,int pct){
@@ -309,6 +366,7 @@ public class CapacityService {
     public Overview overview(){
         LocalDate today=today(), end=today.plusDays(364);
         var board=board(today,end,null);
+        var leave=absences(today,end).stream().collect(Collectors.groupingBy(Absence::memberId));
         var people=new ArrayList<Availability>();
         for(var person:board.people()){
             var open=new LinkedHashMap<Long,Segment>();
@@ -335,23 +393,34 @@ public class CapacityService {
             }
             segments.addAll(open.values());
             segments.sort(Comparator.comparing(Segment::startsOn).thenComparing(Segment::project));
+            var upcoming=leave.getOrDefault(person.member().id(),List.of());
+            var now=upcoming.stream().filter(a->!a.startsOn().isAfter(today)).toList();
+            var fullToday=now.stream().filter(a->a.fromMinute()==0&&a.toMinute()==1440).findFirst();
+            var current=person.days().getFirst();
+            String todayStatus=fullToday.map(a->board.absenceLabels().getOrDefault(a.kind(),a.kind()))
+                .orElse(!now.isEmpty()?board.absenceLabels().getOrDefault(now.getFirst().kind(),now.getFirst().kind())+" (parcial)"
+                    :current.status().startsWith("Feriado")?"Feriado":current.available()==0?"Sin jornada":"");
+            var firstOpen=person.days().stream().filter(d->d.available()>0).map(Day::date).findFirst().orElse(null);
+            LocalDate backOn=fullToday.isPresent()?firstOpen:null;
             LocalDate freeFrom=today; boolean beyond=false;
             if(until!=null){
                 freeFrom=null;
                 for(var day:person.days())if(day.date().isAfter(until)&&day.available()>0){freeFrom=day.date();break;}
                 beyond=freeFrom==null;
+            }else if(fullToday.isPresent()||person.days().stream().anyMatch(d->!d.absences().isEmpty()&&(firstOpen==null||d.date().isBefore(firstOpen)))){
+                // Sin asignaciones pero ausente: no está disponible hasta que vuelve.
+                freeFrom=firstOpen; beyond=firstOpen==null;
             }
-            var first=person.days().stream().filter(d->d.available()>0).findFirst();
-            int freePct=first.map(d->Math.max(0,100-d.allocations().stream().mapToInt(Allocation::percent).sum())).orElse(0);
-            people.add(new Availability(person.member(),until,freeFrom,beyond,freePct,avail30,free30,segments));
+            int freePct=Math.max(0,100-current.allocations().stream().mapToInt(Allocation::percent).sum());
+            people.add(new Availability(person.member(),until,freeFrom,beyond,freePct,avail30,free30,segments,todayStatus,backOn,upcoming));
         }
         var progress=new ArrayList<ProjectProgress>();
         for(var project:board.projects()){
             if(project.effortMinutes()==null||project.effortMinutes()<=0)continue;
-            LocalDate from=project.startsOn()==null?today:project.startsOn();
-            int consumed=from.isBefore(today)?forecast(project.id(),today,today.minusDays(1)).planned():0;
-            var full=forecast(project.id(),today,from.plusDays(1090));
-            progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,consumed,full.planned(),full.remaining(),full.finish(),full.contributions()));
+            LocalDate from=countingStart(project.id(),project.startsOn()==null?today:project.startsOn());
+            var full=forecast(project.id(),today,(from.isAfter(today)?from:today).plusDays(730));
+            progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,full.past(),full.future(),full.remaining(),
+                Math.max(0,full.past()+full.future()-project.effortMinutes()),full.finish(),full.contributions()));
         }
         var shownIds=board.people().stream().map(x->x.member().id()).collect(Collectors.toSet());
         var others=members().stream().filter(m->!shownIds.contains(m.id())).toList();

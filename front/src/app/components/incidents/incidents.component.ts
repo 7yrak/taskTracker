@@ -1,3 +1,5 @@
+import { ENVIRONMENTS, ENVIRONMENT_LABELS, EVIDENCE_LABELS, EVIDENCE_TYPES, INCIDENT_STATUSES } from '../../services/catalog.service';
+import { TASK_PRIORITIES } from '../../shared/task-ui-utils';
 import { ActivatedRoute } from '@angular/router';
 import { RowDrag } from '../../shared/row-drag';
 import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef } from '@angular/core';
@@ -293,12 +295,15 @@ export class IncidentsComponent implements OnInit, OnDestroy {
   trackIncident(index: number, incident: Incident) {
     return incident.id;
   }
-  statuses = Object.keys(INCIDENT_STATUS_LABELS) as IncidentStatus[];
+  statuses = INCIDENT_STATUSES;
   labels = INCIDENT_STATUS_LABELS;
   actionLabels = INCIDENT_ACTIONS;
   priorityLabels = PRIORITY_LABELS;
-  environments = ['DESA', 'CERT', 'UAT', 'PROD'];
-  priorities = Object.keys(PRIORITY_LABELS);
+  environments = ENVIRONMENTS;
+  environmentLabels: Record<string, string> = ENVIRONMENT_LABELS;
+  evidenceTypes = EVIDENCE_TYPES;
+  evidenceLabels = EVIDENCE_LABELS;
+  priorities = TASK_PRIORITIES;
   view: 'table' | 'board' = 'table';
   search = '';
   projectFilter = '';

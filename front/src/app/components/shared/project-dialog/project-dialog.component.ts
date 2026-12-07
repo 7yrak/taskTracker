@@ -1,3 +1,4 @@
+import { PROJECT_STATUSES, PROJECT_STATUS_LABELS } from '../../../shared/task-ui-utils';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -39,13 +40,7 @@ const PROJECT_COLORS = [
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Estado</mat-label>
           <mat-select formControlName="status">
-            <mat-option value="INITIATED">Iniciado</mat-option>
-            <mat-option value="PLANNING">Planificación</mat-option>
-            <mat-option value="IN_PROGRESS">En Ejecución</mat-option>
-            <mat-option value="ON_HOLD">Detenido</mat-option>
-            <mat-option value="MONITORING">Seguimiento y Control</mat-option>
-            <mat-option value="COMPLETED">Finalizado</mat-option>
-            <mat-option value="CLOSED">Cerrado</mat-option>
+            @for (s of statuses; track s) {<mat-option [value]="s">{{ statusLabels[s] }}</mat-option>}
           </mat-select>
         </mat-form-field>
 
@@ -90,6 +85,8 @@ const PROJECT_COLORS = [
   `]
 })
 export class ProjectDialogComponent implements OnInit {
+  readonly statuses = PROJECT_STATUSES;
+  readonly statusLabels: Record<string, string> = PROJECT_STATUS_LABELS;
   data: Project | null = inject(MAT_DIALOG_DATA);
   private ref = inject(MatDialogRef<ProjectDialogComponent>);
   private fb = inject(FormBuilder);

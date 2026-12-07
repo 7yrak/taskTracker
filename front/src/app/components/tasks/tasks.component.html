@@ -55,10 +55,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Prioridad</mat-label>
       <mat-select [ngModel]="filterPriority()" (ngModelChange)="filterPriority.set($event); applyFilter()" multiple>
-        <mat-option value="LOW">Baja</mat-option>
-        <mat-option value="MEDIUM">Media</mat-option>
-        <mat-option value="HIGH">Alta</mat-option>
-        <mat-option value="CRITICAL">Crítica</mat-option>
+        @for (p of priorities; track p) {<mat-option [value]="p">{{ priorityLabels[p] }}</mat-option>}
       </mat-select>
     </mat-form-field>
 

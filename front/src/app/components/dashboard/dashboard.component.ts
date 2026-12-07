@@ -186,11 +186,11 @@ export class DashboardComponent implements OnInit {
     const s = this.stats();
     const total = Math.max(1, s.totalTasks);
     return [
-      { key: 'TODO', label: 'Pendientes', value: s.todoTasks, color: 'var(--blue)', percent: Math.round(s.todoTasks * 100 / total) },
-      { key: 'IN_PROGRESS', label: 'En progreso', value: s.inProgressTasks, color: 'var(--orange)', percent: Math.round(s.inProgressTasks * 100 / total) },
-      { key: 'IN_REVIEW', label: 'En revisión', value: s.inReviewTasks, color: 'var(--purple)', percent: Math.round(s.inReviewTasks * 100 / total) },
-      { key: 'DONE', label: 'Completadas', value: s.doneTasks, color: 'var(--green)', percent: Math.round(s.doneTasks * 100 / total) },
-      { key: 'BLOCKED', label: 'Bloqueadas', value: s.blockedTasks, color: 'var(--red)', percent: Math.round(s.blockedTasks * 100 / total) }
+      { key: 'TODO', label: STATUS_LABELS.TODO, value: s.todoTasks, color: 'var(--blue)', percent: Math.round(s.todoTasks * 100 / total) },
+      { key: 'IN_PROGRESS', label: STATUS_LABELS.IN_PROGRESS, value: s.inProgressTasks, color: 'var(--orange)', percent: Math.round(s.inProgressTasks * 100 / total) },
+      { key: 'IN_REVIEW', label: STATUS_LABELS.IN_REVIEW, value: s.inReviewTasks, color: 'var(--purple)', percent: Math.round(s.inReviewTasks * 100 / total) },
+      { key: 'DONE', label: STATUS_LABELS.DONE, value: s.doneTasks, color: 'var(--green)', percent: Math.round(s.doneTasks * 100 / total) },
+      { key: 'BLOCKED', label: STATUS_LABELS.BLOCKED, value: s.blockedTasks, color: 'var(--red)', percent: Math.round(s.blockedTasks * 100 / total) }
     ];
   });
 
