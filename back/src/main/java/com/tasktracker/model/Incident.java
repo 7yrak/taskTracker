@@ -8,9 +8,9 @@ public class Incident {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(nullable=false) private String title;
  @Column(nullable=false, columnDefinition="TEXT") private String description;
- @Enumerated(EnumType.STRING) @Column(nullable=false) private IncidentEnvironment detectedEnvironment;
- @Enumerated(EnumType.STRING) @Column(nullable=false) private TaskPriority priority;
- @Enumerated(EnumType.STRING) @Column(nullable=false) private IncidentStatus status = IncidentStatus.REGISTERED;
+ @Column(nullable=false) private IncidentEnvironment detectedEnvironment;
+ @Column(nullable=false) private TaskPriority priority;
+ @Column(nullable=false) private IncidentStatus status = IncidentStatus.REGISTERED;
  @Column(nullable=false) private String reporter;
  @ManyToOne(fetch=FetchType.LAZY, optional=false) private Project project;
  @ManyToOne(fetch=FetchType.LAZY) private Task task;

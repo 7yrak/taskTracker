@@ -69,7 +69,7 @@
       ><mat-label>Proyecto</mat-label
       ><mat-select [(ngModel)]="projectFilter" [canSelectNullableOptions]="true"
         ><mat-option [value]="null">Todos</mat-option>
-        @for (p of projects; track p.id) {
+        @for (p of options(projectFilter); track p.id) {
           <mat-option [value]="p.id">{{ p.name }}</mat-option>
         }
       </mat-select></mat-form-field
@@ -119,7 +119,7 @@
           <td mat-cell *matCellDef="let e">
             @if (inlineId === e.id) {
               <mat-select [(ngModel)]="form.projectId" aria-label="Proyecto">
-                @for (p of projects; track p.id) {
+                @for (p of options(form.projectId); track p.id) {
                   <mat-option [value]="p.id">{{ p.name }}</mat-option>
                 }
               </mat-select>
@@ -286,7 +286,7 @@
           <mat-form-field appearance="outline"
             ><mat-label>Proyecto</mat-label
             ><mat-select name="project" [(ngModel)]="form.projectId" required>
-              @for (p of projects; track p.id) {
+              @for (p of options(form.projectId); track p.id) {
                 <mat-option [value]="p.id">{{ p.name }}</mat-option>
               }
             </mat-select></mat-form-field

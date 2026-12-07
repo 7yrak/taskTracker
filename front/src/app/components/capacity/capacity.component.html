@@ -76,7 +76,7 @@
     <div class="holidays">@for(h of holidayList;track h.date+h.region){<span><i class="tag" data-kind="FERIADO">F</i>{{fmt(h.date)}} · {{h.label}}@if(h.manual){ (agregado)}</span>}</div>
   }
   @if(view==='project'){
-    <app-project-view [projects]="projects()" [people]="people()" [(projectId)]="project" [color]="colorOf(project)" (openCalendar)="showInCalendar($event)" />
+    <app-project-view [projects]="openOnes()" [people]="people()" [(projectId)]="project" [color]="colorOf(project)" (openCalendar)="showInCalendar($event)" />
   }
   @if(view!=='availability'&&view!=='absences'&&view!=='project'?board():null;as b){
     @if(!b.calendarDocumented){<p class="notice">Año sin calendario nacional completo verificado. Revisa los feriados móviles y agrega los que falten antes de comprometer fechas.</p>}
@@ -97,7 +97,7 @@
       </div>
     @if(view==='daily'){
       <p class="hint">Haz clic en un día o arrastra sobre varios para asignar un proyecto, registrar una ausencia o quitar lo que hay en esos días. El color es el proyecto; si hay dos, la celda se divide según el porcentaje. Desliza hacia los lados para ver y editar días pasados o futuros.</p>
-      <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [style.--kind]="kindColor(t[0])" [style.--ink]="kindInk(t[0])">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
+      <div class="legend">@for(pr of openOnes();track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [style.--kind]="kindColor(t[0])" [style.--ink]="kindInk(t[0])">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
       <div #gridBox class="sheet" (scrollend)="syncDate(gridBox)" tabindex="0" aria-label="Asignación del equipo por día">
         <table class="grid">
           <thead>
@@ -172,7 +172,7 @@
           <p class="seg"><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span>{{kindName(a.kind)}} · {{fmt(a.startsOn)}} → {{fmt(a.endsOn)}} · {{spanName(a)}} <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></p>
         }@empty{<p class="hint">Sin ausencias cercanas a esa fecha.</p>}
         }@else{
-        <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
+        <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of openOnes(rangeProject);track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
         <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
         <label>Porcentaje de su jornada <input type="number" min="0" max="100" step="5" [(ngModel)]="rangePercent"> @if(editingRange===null){<small>0 quita este proyecto en el período</small>}</label>
         @if(rangeDay();as rd){@if(rd.available){<p class="hint">Un día completo son {{hours(rd.available)}}; con {{rangePercent||0}}% serían {{hours(rd.available*(rangePercent||0)/100)}} por día laborable.</p>}}

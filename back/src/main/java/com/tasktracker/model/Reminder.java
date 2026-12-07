@@ -28,7 +28,6 @@ public class Reminder {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ReminderStatus status;
 

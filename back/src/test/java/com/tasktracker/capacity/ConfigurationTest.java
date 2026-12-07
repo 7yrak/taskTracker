@@ -48,7 +48,12 @@ class ConfigurationTest extends AuthTestSupport {
     @Test void statesWithLogicCanBeRenamedButNotAddedDeletedOrHiddenWhileInUse(){
         catalogs.update("PROJECT_STATUS","MONITORING",name("En control"));
         assertEquals("En control",option("PROJECT_STATUS","MONITORING").label());
-        assertEquals(400,rejected(()->catalogs.add("TASK_STATUS",name("En pruebas"))));
+        assertThrows(IllegalArgumentException.class,()->com.tasktracker.model.TaskStatus.valueOf("EN_PRUEBAS"));
+        catalogs.add("TASK_STATUS",name("En pruebas"));
+        var custom=com.tasktracker.model.TaskStatus.valueOf("EN_PRUEBAS");
+        assertTrue(custom.isCustom());
+        catalogs.delete("TASK_STATUS","EN_PRUEBAS");
+        assertThrows(IllegalArgumentException.class,()->com.tasktracker.model.TaskStatus.valueOf("EN_PRUEBAS"));
         assertEquals(400,rejected(()->catalogs.delete("TASK_STATUS","BLOCKED")));
         assertEquals(409,rejected(()->catalogs.update("TASK_STATUS","TODO",visible(false))));
         assertEquals(409,rejected(()->catalogs.update("INCIDENT_STATUS","UAT",visible(false))));
@@ -80,5 +85,26 @@ class ConfigurationTest extends AuthTestSupport {
         mvc.perform(get("/api/catalogs")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/catalogs/PRIORITY?code=LOW").with(owner()).with(csrf()))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isNotEmpty());
+    }
+    @Autowired com.tasktracker.service.TaskService tasks;
+    @Autowired com.tasktracker.service.IncidentService incidents;
+
+    @Test void ownStatesCanBeSavedAndClosedProjectsHideTheirTasks(){
+        catalogs.add("TASK_STATUS",name("Esperando cliente"));
+        catalogs.add("INCIDENT_STATUS",name("En espera"));
+        long p=projects.save(com.tasktracker.model.Project.builder().name("Own states").build()).getId();
+        var waiting=com.tasktracker.model.TaskStatus.valueOf("ESPERANDO_CLIENTE");
+        var task=tasks.create(new com.tasktracker.dto.TaskRequest("Tarea",null,waiting,null,p,null,null,null,null,null,null));
+        assertEquals("ESPERANDO_CLIENTE",tasks.findById(task.id()).status());
+
+        var incident=incidents.create(new com.tasktracker.dto.IncidentRequest("Falla","Detalle",com.tasktracker.model.IncidentEnvironment.DESA,
+            com.tasktracker.model.TaskPriority.HIGH,"QA",p,null,null,null,null,null,null,null,null,null,null));
+        var paused=incidents.transition(incident.id(),new com.tasktracker.dto.IncidentTransitionRequest("MOVE:EN_ESPERA","Ana",null,null));
+        assertEquals("EN_ESPERA",paused.status().name());
+        var back=incidents.transition(incident.id(),new com.tasktracker.dto.IncidentTransitionRequest("RESUME","Ana",null,null));
+        assertEquals("REGISTERED",back.status().name());
+
+        var project=projects.findById(p).orElseThrow();project.setStatus(com.tasktracker.model.ProjectStatus.CLOSED);projects.save(project);
+        assertTrue(tasks.findAll(null,null,null,null).stream().noneMatch(t->t.id().equals(task.id())));
     }
 }

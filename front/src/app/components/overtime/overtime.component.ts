@@ -1,3 +1,4 @@
+import { openProjects } from '../../shared/task-ui-utils';
 import { ActivatedRoute } from '@angular/router';
 import { ReportPdf } from '../../shared/report-pdf';
 import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
@@ -61,6 +62,7 @@ export class OvertimeComponent implements OnInit {
   members: Member[] = [];
   columns = ['date', 'person', 'hours', 'topic', 'project', 'status', 'actions'];
   projectFilter: number | null = null;
+  options(keep?: number | string | null) { return openProjects(this.projects, keep); }
   personFilter = '';
   from = '';
   to = '';

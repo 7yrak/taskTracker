@@ -17,6 +17,12 @@
       @if (message()) { <p role="status" class="notice">{{ message() }}</p> }
 
       @if (isCatalog()) {
+          <div class="add">
+            @if (section().color) { <label>Color <input type="color" [(ngModel)]="draft.color"></label> }
+            @if (section().letter) { <label>Letra <input class="letter" maxlength="2" [(ngModel)]="draft.letter"></label> }
+            <label>Nueva opción <input class="name" maxlength="60" [(ngModel)]="draft.label" (keyup.enter)="add()"></label>
+            <button type="button" class="primary" (click)="add()" [disabled]="busy() || !draft.label.trim()">+ Agregar</button>
+          </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -40,7 +46,7 @@
                   <td><input type="checkbox" [checked]="row.active" (change)="toggle(row, $any($event.target).checked)" [disabled]="busy()" aria-label="Se muestra"></td>
                   <td class="actions">
                     <button type="button" (click)="save(row)" [disabled]="busy()">Guardar</button>
-                    @if (section().open) { <button type="button" (click)="remove(row)" [disabled]="busy()">Borrar</button> }
+                    @if (!row.builtin) { <button type="button" (click)="remove(row)" [disabled]="busy()">Borrar</button> }
                   </td>
                 </tr>
               } @empty {
@@ -49,14 +55,6 @@
             </tbody>
           </table>
         </div>
-        @if (section().open) {
-          <div class="add">
-            @if (section().color) { <label>Color <input type="color" [(ngModel)]="draft.color"></label> }
-            @if (section().letter) { <label>Letra <input class="letter" maxlength="2" [(ngModel)]="draft.letter"></label> }
-            <label>Nueva opción <input class="name" maxlength="60" [(ngModel)]="draft.label" (keyup.enter)="add()"></label>
-            <button type="button" class="primary" (click)="add()" [disabled]="busy() || !draft.label.trim()">Agregar</button>
-          </div>
-        }
       }
 
       @if (section().id === 'week') {

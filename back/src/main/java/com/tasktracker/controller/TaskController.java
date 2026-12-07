@@ -71,7 +71,7 @@ public class TaskController {
                 try {
                     statuses.add(TaskStatus.valueOf(s.trim().toUpperCase()));
                 } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("Invalid status value provided: '" + s + "'. Allowed values are: " + Arrays.toString(TaskStatus.values()));
+                    throw new IllegalArgumentException("Invalid status value provided: '" + s + "'. Allowed values are: " + TaskStatus.values());
                 }
             }
         }
@@ -83,7 +83,7 @@ public class TaskController {
                 try {
                     priorities.add(TaskPriority.valueOf(p.trim().toUpperCase()));
                 } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("Invalid priority value provided: '" + p + "'. Allowed values are: " + Arrays.toString(TaskPriority.values()));
+                    throw new IllegalArgumentException("Invalid priority value provided: '" + p + "'. Allowed values are: " + TaskPriority.values());
                 }
             }
         }
@@ -113,7 +113,7 @@ public class TaskController {
         try {
             taskStatus = TaskStatus.valueOf(req.status().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Estado de tarea no válido: '" + req.status() + "'. Los valores permitidos son: " + Arrays.toString(TaskStatus.values()));
+            throw new IllegalArgumentException("Estado de tarea no válido: '" + req.status() + "'. Los valores permitidos son: " + TaskStatus.values());
         }
         return taskService.updateStatus(id, taskStatus);
     }

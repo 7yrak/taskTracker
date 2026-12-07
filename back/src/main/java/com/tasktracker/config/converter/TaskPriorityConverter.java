@@ -4,7 +4,6 @@ import com.tasktracker.model.TaskPriority;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
 
 @Component
 public class TaskPriorityConverter implements Converter<String, TaskPriority> {
@@ -17,7 +16,7 @@ public class TaskPriorityConverter implements Converter<String, TaskPriority> {
         try {
             return TaskPriority.valueOf(source.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Prioridad de tarea no válida: '" + source + "'. Los valores permitidos son: " + Arrays.toString(TaskPriority.values()));
+            throw new IllegalArgumentException("Prioridad de tarea no válida: '" + source + "'. Los valores permitidos son: " + TaskPriority.values());
         }
     }
 }

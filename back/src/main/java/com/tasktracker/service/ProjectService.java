@@ -103,6 +103,10 @@ public class ProjectService {
         );
 
         ProjectStatus derivedStatus = allDone ? ProjectStatus.COMPLETED : ProjectStatus.IN_PROGRESS;
+        // Un proyecto cerrado o con un estado propio lo decide el usuario, no sus tareas.
+        if (project.getStatus() != null && (project.getStatus() == ProjectStatus.CLOSED || project.getStatus().isCustom())) {
+            return;
+        }
         if (project.getStatus() != derivedStatus) {
             project.setStatus(derivedStatus);
             projectRepository.save(project);

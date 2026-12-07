@@ -181,10 +181,9 @@ export class TasksComponent implements AfterViewInit {
   savedViews = signal<TaskViewPreset[]>(this.filterService.loadSavedViews());
   selectedViewId = signal<string>('');
   recentlyUpdatedTaskIds = signal<Set<number>>(new Set());
-  kanbanColumns = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'BLOCKED', 'STOPPED'] as TaskStatus[];
-  kanbanTasks: Record<TaskStatus, TaskNode[]> = {
-    TODO: [], IN_PROGRESS: [], IN_REVIEW: [], DONE: [], BLOCKED: [], STOPPED: []
-  };
+  // Las columnas son los estados vigentes del mantenedor.
+  kanbanColumns: TaskStatus[] = TASK_STATUSES;
+  kanbanTasks = Object.fromEntries(TASK_STATUSES.map(s => [s, [] as TaskNode[]])) as Record<TaskStatus, TaskNode[]>;
 
   filterProject  = this.filterService.filterProject;
   filterStatus   = this.filterService.filterStatus;
@@ -590,12 +589,12 @@ export class TasksComponent implements AfterViewInit {
     this.dataSource.data = visible;
     this.taskCount.set(this.countLeaves(filtered));
 
-    this.kanbanTasks = { TODO: [], IN_PROGRESS: [], IN_REVIEW: [], DONE: [], BLOCKED: [], STOPPED: [] };
+    this.kanbanTasks = Object.fromEntries(TASK_STATUSES.map(s => [s, [] as TaskNode[]])) as Record<TaskStatus, TaskNode[]>;
     const allFiltered = this.flattenAll(filtered);
     for (const task of allFiltered) {
       // Solo mostrar las tareas "hojas" en el Kanban (las que no tienen subtareas)
       if (!task.hasChildren) {
-        this.kanbanTasks[task.status].push(task);
+        (this.kanbanTasks[task.status] ??= []).push(task);
       }
     }
     this.reconcileSelection();

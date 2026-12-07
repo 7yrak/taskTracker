@@ -272,6 +272,6 @@ public class IncidentExcelService {
         else if(value instanceof Number n) cell.setCellValue(n.doubleValue());
         else { String text=value.toString(); if(text.length()>32767) throw new IllegalArgumentException("Una descripción u observación supera el límite de texto de Excel (32767 caracteres)"); cell.setCellValue(text); }
     }
-    private static String priorityLabel(TaskPriority value){return switch(value){case LOW->"Baja";case MEDIUM->"Media";case HIGH->"Alta";case CRITICAL->"Crítica";};}
-    private static String statusLabel(IncidentStatus value){return switch(value){case REGISTERED->"Registrado";case DEVELOPMENT->"En desarrollo · DESA";case CERT->"En certificación · CERT";case QA_APPROVED->"Certificado por QA";case UAT->"Validación del cliente · UAT";case CLIENT_APPROVED->"Aprobado · pendiente PROD";case CLOSED->"Desplegado · cerrado";case CANCELLED->"Cancelado";};}
+    private static String priorityLabel(TaskPriority value){return java.util.Map.of("LOW","Baja","MEDIUM","Media","HIGH","Alta","CRITICAL","Crítica").getOrDefault(value.name(),value.name());}
+    private static String statusLabel(IncidentStatus value){return java.util.Map.of("REGISTERED","Registrado","DEVELOPMENT","En desarrollo · DESA","CERT","En certificación · CERT","QA_APPROVED","Certificado por QA","UAT","Validación del cliente · UAT","CLIENT_APPROVED","Aprobado · pendiente PROD","CLOSED","Desplegado · cerrado","CANCELLED","Cancelado").getOrDefault(value.name(),value.name());}
 }

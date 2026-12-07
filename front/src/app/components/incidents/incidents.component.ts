@@ -1,3 +1,4 @@
+import { openProjects } from '../../shared/task-ui-utils';
 import { ENVIRONMENTS, ENVIRONMENT_LABELS, EVIDENCE_LABELS, EVIDENCE_TYPES, INCIDENT_STATUSES } from '../../services/catalog.service';
 import { TASK_PRIORITIES } from '../../shared/task-ui-utils';
 import { ActivatedRoute } from '@angular/router';
@@ -162,6 +163,8 @@ export class IncidentsComponent implements OnInit, OnDestroy {
       REOPEN: 'DEVELOPMENT',
       CANCEL: 'CANCELLED',
     };
+    if (action === 'RESUME') return 'Retomar el flujo';
+    if (action.startsWith('MOVE:')) return this.labels[action.slice(5) as IncidentStatus];
     return `${this.labels[next[action]]}${action === 'REJECT' ? ' (rechazar)' : action === 'REOPEN' ? ' (reabrir)' : ''}`;
   }
   inlineReasonRequired() {
@@ -307,6 +310,7 @@ export class IncidentsComponent implements OnInit, OnDestroy {
   view: 'table' | 'board' = 'table';
   search = '';
   projectFilter = '';
+  options(keep?: number | string | null) { return openProjects(this.projects, keep); }
   statusFilter = '';
   environmentFilter = '';
   priorityFilter = '';
@@ -697,7 +701,14 @@ export class IncidentsComponent implements OnInit, OnDestroy {
       CLOSED: ['REOPEN'],
       CANCELLED: [],
     };
-    return [...map[i.status], ...(!['CLOSED', 'CANCELLED'].includes(i.status) ? ['CANCEL'] : [])];
+    if (['CLOSED', 'CANCELLED'].includes(i.status)) return [...map[i.status]];
+    // Los estados propios (agregados en Configuración) son una pausa fuera del flujo.
+    const own = this.statuses.filter(s => !(s in map) && s !== i.status).map(s => {
+      this.actionLabels['MOVE:' + s] = 'Pasar a ' + this.labels[s];
+      return 'MOVE:' + s;
+    });
+    this.actionLabels['RESUME'] = 'Retomar el flujo';
+    return [...(map[i.status] ?? ['RESUME']), ...own, 'CANCEL'];
   }
   choose(action: string) {
     if (!this.selected) return;
@@ -768,7 +779,7 @@ export class IncidentsComponent implements OnInit, OnDestroy {
       REOPEN: 'DEVELOPMENT',
       CANCEL: 'CANCELLED',
     };
-    const action = this.actions(i).find((a) => targets[a] === target);
+    const action = this.actions(i).find((a) => targets[a] === target || a === 'MOVE:' + target);
     if (!action) {
       this.error = 'Completa las etapas previas. QA y cliente deben aprobar antes de avanzar.';
       return;
@@ -996,6 +1007,7 @@ export class IncidentsComponent implements OnInit, OnDestroy {
   eventLabel(type: string) {
     return (
       this.actionLabels[type] ??
+      (type.startsWith('MOVE:') ? 'Pasar a ' + this.labels[type.slice(5) as IncidentStatus] : type === 'RESUME' ? 'Retomar el flujo' : undefined) ??
       (
         {
           CREATED: 'Registro',

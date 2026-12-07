@@ -1,3 +1,4 @@
+import { openProjects } from '../../../shared/task-ui-utils';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../../../shared/task-ui-utils';
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -40,7 +41,7 @@ export interface TaskDialogData {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Proyecto *</mat-label>
             <mat-select formControlName="projectId">
-              @for (p of data.projects; track p.id) {
+              @for (p of projectOptions; track p.id) {
                 <mat-option [value]="p.id">{{ p.name }}</mat-option>
               }
             </mat-select>
@@ -333,6 +334,7 @@ export class TaskDialogComponent implements OnInit, OnDestroy {
 
   parentOptions: (Task & { _level?: number })[] = [];
   isDerivedTask = !!this.data.task?.hasChildren;
+  readonly projectOptions = openProjects(this.data.projects, this.data.task?.projectId);
 
   form = this.fb.group({
     projectId: [null as number | null, Validators.required],
