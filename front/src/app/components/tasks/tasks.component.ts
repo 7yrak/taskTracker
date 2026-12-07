@@ -833,6 +833,25 @@ export class TasksComponent implements AfterViewInit {
     const visibleIds = new Set(this.selectableTasks().map(t => t.id));
     this.selectedTaskIds.update(old => new Set([...old].filter(id => visibleIds.has(id))));
   }
+  confirmBulkDelete() {
+    const ids = this.selectableTasks().filter(t => this.selectedTaskIds().has(t.id)).map(t => t.id);
+    if (!ids.length || ids.length > 500) return;
+    const label = ids.length === 1 ? '1 tarea' : `${ids.length} tareas`;
+    this.dialog.open(ConfirmDialogComponent, {
+      data: { title: 'Eliminar tareas', message: `¿Eliminar ${label} y sus comentarios? No se puede deshacer.` },
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed) return;
+      this.taskService.bulkDelete(ids).subscribe({
+        next: ({ deleted }) => {
+          this.selectedTaskIds.set(new Set());
+          this.refresh$.next();
+          this.openInfoSnack(deleted === 1 ? '1 tarea eliminada' : `${deleted} tareas eliminadas`, 'success');
+        },
+        error: e => this.openInfoSnack(e.error?.message || 'No se pudieron eliminar las tareas', 'error'),
+      });
+    });
+  }
+
   openBulkEdit() {
     if (this.editingTaskId() !== null || this.editingTitleId() !== null || this.hierarchyBusy()) {
       this.openInfoSnack('Guarda o cancela la edición actual antes de editar en lote', 'warning'); return;

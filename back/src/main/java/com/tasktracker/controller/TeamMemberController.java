@@ -1,5 +1,6 @@
 package com.tasktracker.controller;
 
+import com.tasktracker.dto.MemberUsageDTO;
 import com.tasktracker.dto.TeamMemberDTO;
 import com.tasktracker.dto.TeamMemberRequest;
 import com.tasktracker.service.TeamMemberService;
@@ -36,6 +37,23 @@ public class TeamMemberController {
     @PutMapping("/{id}")
     public TeamMemberDTO update(@PathVariable Long id, @Valid @RequestBody TeamMemberRequest req) {
         return memberService.update(id, req);
+    }
+
+    @GetMapping("/{id}/usage")
+    public MemberUsageDTO usage(@PathVariable Long id) {
+        return memberService.usage(id);
+    }
+
+    public record Deactivation(Long reassignTo, boolean endAssignments) {}
+
+    @PostMapping("/{id}/deactivate")
+    public TeamMemberDTO deactivate(@PathVariable Long id, @RequestBody Deactivation req) {
+        return memberService.deactivate(id, req.reassignTo(), req.endAssignments());
+    }
+
+    @PostMapping("/{id}/reactivate")
+    public TeamMemberDTO reactivate(@PathVariable Long id) {
+        return memberService.reactivate(id);
     }
 
     @DeleteMapping("/{id}")

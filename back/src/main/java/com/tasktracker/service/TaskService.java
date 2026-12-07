@@ -76,6 +76,25 @@ public class TaskService {
         return taskRepository.findByProjectId(projectId).stream().map(this::toDTO).toList();
     }
 
+    /** Borra la selección completa o nada. Los grupos no entran: primero se borran sus subtareas. */
+    public int bulkDelete(List<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty() || taskIds.size() > 500)
+            throw new IllegalArgumentException("Selecciona entre 1 y 500 tareas");
+        var ids = new LinkedHashSet<>(taskIds);
+        lockHierarchyProjects();
+        var selected = taskRepository.findAllById(ids);
+        if (selected.size() != ids.size()) throw new IllegalArgumentException("Una tarea de la selección ya no existe. Actualiza la vista.");
+        var affectedProjects = new TreeSet<Long>();
+        for (Task task : selected) {
+            if (!task.getChildren().isEmpty()) throw new IllegalArgumentException("La tarea #" + task.getId() + " es un grupo. Borra primero sus subtareas.");
+            if (task.getProject() != null) affectedProjects.add(task.getProject().getId());
+        }
+        taskRepository.deleteAll(selected);
+        taskRepository.flush();
+        affectedProjects.forEach(projectService::syncStatusFromTasks);
+        return selected.size();
+    }
+
     public List<TaskDTO> bulkUpdate(com.tasktracker.dto.TaskBulkUpdateRequest request) {
         if (request.status() == null && request.priority() == null && !request.updateAssignees()
                 && !request.updateStartDate() && !request.updateDueDate())

@@ -28,7 +28,7 @@ export class ProjectViewComponent implements OnChanges {
   private req = 0;
 
   @Input() projects: { id: number; name: string }[] = [];
-  @Input() people: { id: number; name: string }[] = [];
+  @Input() people: { id: number; name: string; active: boolean }[] = [];
   @Input() projectId = 0;
   @Input() color = '#2f6fed';
   @Output() projectIdChange = new EventEmitter<number>();

@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:bulkload;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=", "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect", "spring.jpa.show-sql=false"})
 class TaskBulkLoadApiTest extends com.tasktracker.security.AuthTestSupport {
  @Autowired TaskBulkLoadService loader;
+ @Autowired TaskService taskService;
  @Autowired ProjectRepository projects;
  @Autowired TeamMemberRepository members;
  @Autowired TaskRepository tasks;
@@ -59,5 +60,13 @@ class TaskBulkLoadApiTest extends com.tasktracker.security.AuthTestSupport {
   assertEquals(1,result.skipped());
   assertEquals(before+2,tasks.count());
   assertTrue(loader.preview(file).get(1).duplicate());
+
+  var parent=tasks.findAll().stream().filter(t->t.getTitle().equals("Principal")).findFirst().orElseThrow();
+  var child=tasks.findAll().stream().filter(t->t.getTitle().equals("Hija")).findFirst().orElseThrow();
+  assertThrows(IllegalArgumentException.class,()->taskService.bulkDelete(List.of(child.getId(),parent.getId())));
+  assertEquals(before+2,tasks.count());
+  assertEquals(1,taskService.bulkDelete(List.of(child.getId())));
+  assertEquals(1,taskService.bulkDelete(List.of(parent.getId())));
+  assertEquals(before,tasks.count());
  }
 }

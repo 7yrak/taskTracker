@@ -41,6 +41,11 @@ public class TaskController {
         return taskService.bulkUpdate(request);
     }
 
+    @PostMapping("/bulk-delete")
+    public Map<String, Integer> bulkDelete(@RequestBody List<Long> ids) {
+        return Map.of("deleted", taskService.bulkDelete(ids));
+    }
+
     @PostMapping("/export/view")
     public ResponseEntity<byte[]> exportView(
             @RequestBody @jakarta.validation.constraints.NotEmpty

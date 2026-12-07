@@ -40,7 +40,7 @@ public class CapacityService {
     public void removeHoliday(LocalDate date,String region){checkDate(date);db.update("DELETE FROM capacity_close WHERE closed_on=? AND region=?",date,region);}
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
-    public record Member(long id,String name,int[] minutes,String region){}
+    public record Member(long id,String name,int[] minutes,String region,boolean active){}
     public record Project(long id,String name,Integer effortMinutes,LocalDate startsOn,boolean closed){}
     public record Rule(long memberId,long projectId,LocalDate date,String basis,int percent){}
     record Key(long member,LocalDate date,String basis){}
@@ -129,11 +129,11 @@ public class CapacityService {
     public List<Member> members(){
         int[] base=defaultWeek();
         return db.query("""
-          SELECT m.id,m.name,c.mon,c.tue,c.wed,c.thu,c.fri,c.sat,c.sun,c.region
+          SELECT m.id,m.name,c.mon,c.tue,c.wed,c.thu,c.fri,c.sat,c.sun,c.region,m.active
           FROM team_members m LEFT JOIN capacity_member c ON m.id=c.member_id ORDER BY m.name,m.id
           """,(r,i)->new Member(r.getLong(1),r.getString(2),
           r.getObject(3)==null?base.clone():new int[]{r.getInt(3),r.getInt(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getInt(8),r.getInt(9)},
-          Optional.ofNullable(r.getString(10)).orElse("CL")));
+          Optional.ofNullable(r.getString(10)).orElse("CL"),r.getBoolean(11)));
     }
     public List<Project> projects(){
         return db.query("""
@@ -554,7 +554,7 @@ public class CapacityService {
                 Math.max(0,full.past()+full.future()-project.effortMinutes()),full.finish(),full.contributions()));
         }
         var shownIds=board.people().stream().map(x->x.member().id()).collect(Collectors.toSet());
-        var others=members().stream().filter(m->!shownIds.contains(m.id())).toList();
+        var others=members().stream().filter(m->m.active()&&!shownIds.contains(m.id())).toList();
         return new Overview(today,end,people,progress,others);
     }
     private void lock(String table,long id){

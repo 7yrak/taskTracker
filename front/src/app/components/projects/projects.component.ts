@@ -48,12 +48,27 @@ export class ProjectsComponent {
     { initialValue: [] as Project[] }
   );
 
-  selectedStatusFilter = signal<ProjectStatus | 'ALL'>('ALL');
+  /** Se guardan los ocultos: así un estado nuevo de Configuración aparece solo. */
+  hiddenStatuses = signal<Set<ProjectStatus>>(new Set([ProjectStatus.CLOSED]));
   filteredProjects = computed(() => {
-    const status = this.selectedStatusFilter();
-    const allProjects = this.projects();
-    return status === 'ALL' ? allProjects : allProjects.filter(p => p.status === status);
+    const hidden = this.hiddenStatuses();
+    return this.projects().filter(p => !hidden.has(p.status));
   });
+
+  // computed: el selector necesita la misma lista mientras no cambie la selección.
+  selectedStatuses = computed(() => PROJECT_STATUSES.filter(status => !this.hiddenStatuses().has(status)));
+
+  selectStatuses(selected: ProjectStatus[]) {
+    this.hiddenStatuses.set(new Set(PROJECT_STATUSES.filter(status => !selected.includes(status))));
+  }
+
+  get filterSummary(): string {
+    const selected = this.selectedStatuses();
+    if (selected.length === PROJECT_STATUSES.length) return 'Todos';
+    const hidden = PROJECT_STATUSES.filter(status => !selected.includes(status));
+    if (hidden.length === 1) return `Todos menos ${PROJECT_STATUS_LABELS[hidden[0]]}`;
+    return selected.map(status => PROJECT_STATUS_LABELS[status]).join(', ') || 'Ninguno';
+  }
 
   statusLabels = PROJECT_STATUS_LABELS;
   statusColors = PROJECT_STATUS_COLORS;

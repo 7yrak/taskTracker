@@ -22,6 +22,7 @@ import { TaskService } from '../../../services/task.service';
 })
 export class TaskBulkDialogComponent {
   readonly data = inject<{ tasks: Task[]; members: Member[] }>(MAT_DIALOG_DATA);
+  readonly assignable = this.data.members.filter(m => m.active);
   private ref = inject(MatDialogRef<TaskBulkDialogComponent>);
   private api = inject(TaskService);
   readonly statusLabels = STATUS_LABELS;

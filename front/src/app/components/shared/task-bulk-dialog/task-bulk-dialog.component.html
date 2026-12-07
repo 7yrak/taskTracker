@@ -18,7 +18,7 @@
     <div class="bulk-field">
       <mat-checkbox [(ngModel)]="assigneesEnabled">Cambiar responsables</mat-checkbox>
       <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Nuevos responsables</mat-label>
-        <mat-select [(ngModel)]="assigneeIds" multiple [disabled]="!assigneesEnabled">@for (m of data.members; track m.id) { <mat-option [value]="m.id">{{ m.name }}</mat-option> }</mat-select>
+        <mat-select [(ngModel)]="assigneeIds" multiple [disabled]="!assigneesEnabled">@for (m of assignable; track m.id) { <mat-option [value]="m.id">{{ m.name }}</mat-option> }</mat-select>
         <mat-hint>La selección reemplaza a los responsables actuales. Vacío: sin asignar.</mat-hint>
       </mat-form-field>
     </div>

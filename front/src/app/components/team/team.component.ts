@@ -17,9 +17,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MemberService } from '../../services/member.service';
-import { Member } from '../../models/member.model';
+import { Member, MemberUsage } from '../../models/member.model';
 import { MemberDialogComponent } from '../shared/member-dialog/member-dialog.component';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
+import { MemberOffboardDialogComponent } from '../shared/member-offboard-dialog/member-offboard-dialog.component';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 const ROLE_STYLES: Record<string, { bg: string; fg: string; border: string }> = {
   'LIDER': { bg: '#DBEAFE', fg: '#1D4ED8', border: '#93C5FD' },
@@ -50,7 +52,7 @@ const ROLE_PALETTE = [
     CommonModule, FormsModule,
     MatCardModule, MatButtonModule, MatIconModule,
     MatDialogModule, MatChipsModule, MatSnackBarModule, MatTooltipModule,
-    MatTableModule, MatSortModule, MatPaginatorModule, MatFormFieldModule, MatInputModule
+    MatTableModule, MatSortModule, MatPaginatorModule, MatFormFieldModule, MatInputModule, MatSlideToggleModule
   ],
   templateUrl: './team.component.html',
   styleUrl: './team.component.scss'
@@ -75,9 +77,13 @@ export class TeamComponent {
     { initialValue: [] as Member[] }
   );
 
+  showInactive = signal(false);
+  activeCount = computed(() => this.members().filter(m => m.active).length);
+  inactiveCount = computed(() => this.members().length - this.activeCount());
+
   filteredMembers = computed(() => {
     const query = this.searchTerm().trim().toLowerCase();
-    const list = this.members();
+    const list = this.members().filter(m => m.active || this.showInactive());
     if (!query) return list;
     return list.filter(member => {
       const haystack = [
@@ -133,17 +139,69 @@ export class TeamComponent {
       });
   }
 
-  confirmDelete(member: Member) {
-    this.dialog.open(ConfirmDialogComponent, {
-      data: { message: `¿Eliminar a "${member.name}" del equipo?` }
-    }).afterClosed().subscribe(confirmed => {
-      if (confirmed) {
-        this.memberService.delete(member.id).subscribe({
-          next: () => { this.refresh$.next(); this.snack.open('Miembro eliminado', 'OK', { duration: 2500 }); },
-          error: (e) => this.snack.open(e.error?.message || 'Error', 'OK', { duration: 3000 })
-        });
-      }
+  toggleInactive(show: boolean) {
+    this.showInactive.set(show);
+    this.pageIndex.set(0);
+  }
+
+  offboard(member: Member, fromDelete = false) {
+    this.memberService.usage(member.id).subscribe({
+      next: usage => this.openOffboard(member, usage, fromDelete),
+      error: e => this.fail(e)
     });
+  }
+
+  reactivate(member: Member) {
+    this.memberService.reactivate(member.id).subscribe({
+      next: () => this.done(`${member.name} vuelve a estar en el equipo`),
+      error: e => this.fail(e)
+    });
+  }
+
+  confirmDelete(member: Member) {
+    this.memberService.usage(member.id).subscribe({
+      next: usage => {
+        if (!usage.deletable) {
+          if (member.active) this.openOffboard(member, usage, true);
+          else this.snack.open('No se puede eliminar: tiene historial y ya está de baja.', 'OK', { duration: 5000 });
+          return;
+        }
+        this.dialog.open(ConfirmDialogComponent, {
+          data: { message: `¿Eliminar a "${member.name}" del equipo? No tiene historial y no se puede deshacer.` }
+        }).afterClosed().subscribe(confirmed => {
+          if (confirmed) {
+            this.memberService.delete(member.id).subscribe({
+              next: () => this.done('Miembro eliminado'),
+              error: e => this.fail(e)
+            });
+          }
+        });
+      },
+      error: e => this.fail(e)
+    });
+  }
+
+  private openOffboard(member: Member, usage: MemberUsage, fromDelete: boolean) {
+    const others = this.members().filter(m => m.active && m.id !== member.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    this.dialog.open(MemberOffboardDialogComponent, {
+      width: '520px', maxWidth: '96vw', data: { member, usage, others, fromDelete }
+    }).afterClosed().subscribe(choice => {
+      if (!choice) return;
+      this.memberService.deactivate(member.id, choice.reassignTo, choice.endAssignments).subscribe({
+        next: () => this.done(`${member.name} quedó de baja`),
+        error: e => this.fail(e)
+      });
+    });
+  }
+
+  private done(message: string) {
+    this.refresh$.next();
+    this.snack.open(message, 'OK', { duration: 2500 });
+  }
+
+  private fail(e: { error?: { message?: string } }) {
+    this.snack.open(e.error?.message || 'No se pudo completar la acción', 'OK', { duration: 5000 });
   }
 
   getInitials(name: string): string {

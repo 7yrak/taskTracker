@@ -10,7 +10,7 @@ import { ReportPdf } from '../../shared/report-pdf';
 import { PdfMonth, calendarPdf } from './capacity-pdf';
 import { ProjectViewComponent } from './project-view.component';
 
-interface Member {id:number;name:string;minutes:number[];region:string}
+interface Member {id:number;name:string;minutes:number[];region:string;active:boolean}
 interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null;closed:boolean}
 interface Allocation {projectId:number;project:string;percent:number;minutes:number}
 interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[];absences:string[];away:number}

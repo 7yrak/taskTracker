@@ -1027,3 +1027,8 @@
 @media(max-width:600px) { .bulk-toolbar { gap:8px; }.bulk-toolbar>span { width:100%; }.bulk-toolbar small { display:block; margin-top:4px; } }
 
 @media(max-width:900px) { :host { height:auto; overflow:visible; flex:0 0 auto; } :host .page-container { height:auto; overflow:visible; } .table-wrapper,.kanban-wrapper { min-height:420px; max-height:70vh; flex:none; } }
+
+.bulk-delete:not(:disabled) {
+  --mat-button-outlined-label-text-color: var(--red-text) !important;
+  color: var(--red-text) !important;
+}

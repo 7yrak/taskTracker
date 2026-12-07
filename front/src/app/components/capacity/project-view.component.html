@@ -56,7 +56,7 @@
   <section class="card">
   <h2>Asignar persona</h2>
   <div class="tools assign">
-    <label class="wide">Persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir…</option>@for(m of people;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+    <label class="wide">Persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir…</option>@for(m of people;track m.id){@if(m.active||m.id===newPerson){<option [ngValue]="m.id">{{m.name}}</option>}}</select></label>
     <label>Desde <input type="date" [(ngModel)]="from"></label>
     <label>Hasta <input type="date" [(ngModel)]="to"></label>
     <label>% de su jornada <input type="number" min="1" max="100" step="5" [(ngModel)]="percent"></label>
