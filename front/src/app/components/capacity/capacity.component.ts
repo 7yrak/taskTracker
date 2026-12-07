@@ -8,14 +8,14 @@ import { API_BASE_URL } from '../../config/api.config';
 interface Member {id:number;name:string;minutes:number[];region:string}
 interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null}
 interface Allocation {projectId:number;project:string;percent:number;minutes:number}
-interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[];absences:string[]}
+interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[];absences:string[];away:number}
 interface Person {member:Member;days:Day[]}
 interface Board {start:string;end:string;projects:Project[];people:Person[];calendarDocumented:boolean}
 interface Setup {people:Member[];projects:Project[];today:string}
 interface Forecast {project:Project;assignedInWeek:number;planned:number;remaining:number;finish:string|null;contributions:{memberId:number;weeklyMinutes:number;forecastMinutes:number;name:string}[]}
 interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;endsOn:string;percent:number}
 interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
-interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[]}
+interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[];todayStatus:string;backOn:string|null;upcoming:AbsenceRow[]}
 interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;finish:string|null;contributions:{memberId:number;name:string;forecastMinutes:number}[]}
 interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[];others:Member[]}
 type View='project'|'monthly'|'daily'|'annual'|'availability'|'absences';
@@ -231,6 +231,15 @@ export class CapacityComponent {
     personAbsences(){return this.absences.filter(a=>a.memberId===this.person?.id);}
     memberName(id:number){return this.people().find(m=>m.id===id)?.name??'Persona';}
     isHoliday(d:Day){return d.status.startsWith('Feriado');}
+    awayTotals(p:Person,month?:number){
+        const totals=new Map<string,number>();
+        for(const d of p.days){
+            if(!d.absences.length||month&&Number(d.date.slice(5,7))!==month)continue;
+            const work=p.member.minutes[(new Date(d.date+'T12:00:00Z').getUTCDay()+6)%7];
+            totals.set(d.absences[0],(totals.get(d.absences[0])??0)+d.away/work);
+        }
+        return [...totals].map(([kind,days])=>({kind,days:new Intl.NumberFormat('es-CL',{maximumFractionDigits:2}).format(days)}));
+    }
     kindName(k:string){return this.types.find(t=>t[0]===k)?.[1]??k;}
     kindCode(k:string){return ({VACACIONES:'V',LICENCIA:'L',ADMINISTRATIVO:'A',PERMISO:'P'} as Record<string,string>)[k]??'O';}
     spanName(a:AbsenceRow){

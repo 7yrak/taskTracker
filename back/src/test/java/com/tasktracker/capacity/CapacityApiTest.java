@@ -129,6 +129,22 @@ class CapacityApiTest extends AuthTestSupport {
         service.setRange(b,p,today,today.plusDays(3),100); // assigned people show up even if never added explicitly
         assertTrue(service.board(today,today.plusDays(6),null).people().stream().anyMatch(x->x.member().id()==b));
     }
+    @Test void someoneOnLeaveTodayIsNotShownAsFreeAndTheExportsNameTheAbsence() throws Exception {
+        long a=member("LeaveVale");service.addToRoster(a);
+        LocalDate today=CapacityService.today(),last=today.plusDays(20);
+        service.addAbsence(new CapacityService.Absence(0,a,today,last,"VACACIONES",0,1440));
+        var row=service.overview().people().stream().filter(x->x.member().id()==a).findFirst().orElseThrow();
+        assertEquals("Vacaciones",row.todayStatus());
+        assertTrue(row.backOn().isAfter(last));assertEquals(row.backOn(),row.freeFrom());
+        assertEquals(1,row.upcoming().size());
+        var person=service.board(today,last,a).people().getFirst();
+        assertTrue(CapacityExcel.absences(person.member(),person.days()).startsWith("Vacaciones "));
+        var bytes=mvc.perform(get("/api/capacity/excel/monthly?year="+today.getYear()+"&month="+today.getMonthValue()+"&memberId="+a).with(owner()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))){
+            assertEquals("Ausencias",wb.getSheetAt(0).getRow(0).getCell(8).getStringCellValue());
+        }
+    }
     @Test void fourExportsRequireSessionAndDailyHasAnActualDateCellForEveryDay() throws Exception {
         long a=member("ExcelSample"),p=project("Excel Project");
         mvc.perform(get("/api/capacity/excel/daily?year=2028")).andExpect(status().isUnauthorized());

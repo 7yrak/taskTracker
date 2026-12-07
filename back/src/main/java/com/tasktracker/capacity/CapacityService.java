@@ -15,7 +15,7 @@ public class CapacityService {
     static final ZoneId CHILE=ZoneId.of("America/Santiago");
     // 42 h semanales (Ley 21.561, desde abril de 2026): 8 h 24 min de lunes a viernes. Editable por persona.
     static final int[] DEFAULT={504,504,504,504,504,0,0};
-    private static final Map<String,String> ABSENCE_LABELS=Map.of("VACACIONES","Vacaciones","LICENCIA","Licencia médica",
+    static final Map<String,String> ABSENCE_LABELS=Map.of("VACACIONES","Vacaciones","LICENCIA","Licencia médica",
         "ADMINISTRATIVO","Día administrativo","PERMISO","Permiso","OTRA","Otra ausencia");
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
@@ -26,7 +26,7 @@ public class CapacityService {
     public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute){}
     record Closing(LocalDate date,String region,String label){}
     public record Allocation(long projectId,String project,int percent,int minutes){}
-    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences){}
+    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences,int away){}
     public record Person(Member member,List<Day> days){}
     public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented){}
     public record CopyItem(long memberId,String name,int rules,int minutes,int daysUnavailable,boolean alreadyPlanned){}
@@ -35,7 +35,8 @@ public class CapacityService {
     public record RangeItem(long id,long memberId,long projectId,LocalDate startsOn,LocalDate endsOn,int percent){}
     public record Segment(long projectId,String project,LocalDate startsOn,LocalDate endsOn,int percent){}
     public record Availability(Member member,LocalDate assignedUntil,LocalDate freeFrom,boolean freeBeyondHorizon,int freePercentToday,
-                               int availableMinutes30,int freeMinutes30,List<Segment> segments){}
+                               int availableMinutes30,int freeMinutes30,List<Segment> segments,
+                               String todayStatus,LocalDate backOn,List<Absence> upcoming){}
     public record ProjectProgress(long projectId,String name,int effortMinutes,LocalDate startsOn,int consumedMinutes,int plannedMinutes,
                                   int remainingMinutes,LocalDate finish,List<Contribution> contributions){}
     public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects,List<Member> others){}
@@ -119,7 +120,7 @@ public class CapacityService {
                     var entry=entries.get(pos); allocations.add(new Allocation(entry.getKey(),names.get(entry.getKey()),entry.getValue(),mins[pos]));
                 }
                 int assigned=Arrays.stream(mins).sum();
-                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations,kinds));
+                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations,kinds,kinds.isEmpty()?0:work-available));
             }
             rows.add(new Person(member,days));
         }
@@ -309,6 +310,7 @@ public class CapacityService {
     public Overview overview(){
         LocalDate today=today(), end=today.plusDays(364);
         var board=board(today,end,null);
+        var leave=absences(today,end).stream().collect(Collectors.groupingBy(Absence::memberId));
         var people=new ArrayList<Availability>();
         for(var person:board.people()){
             var open=new LinkedHashMap<Long,Segment>();
@@ -335,15 +337,26 @@ public class CapacityService {
             }
             segments.addAll(open.values());
             segments.sort(Comparator.comparing(Segment::startsOn).thenComparing(Segment::project));
+            var upcoming=leave.getOrDefault(person.member().id(),List.of());
+            var now=upcoming.stream().filter(a->!a.startsOn().isAfter(today)).toList();
+            var fullToday=now.stream().filter(a->a.fromMinute()==0&&a.toMinute()==1440).findFirst();
+            var current=person.days().getFirst();
+            String todayStatus=fullToday.map(a->ABSENCE_LABELS.get(a.kind()))
+                .orElse(!now.isEmpty()?ABSENCE_LABELS.get(now.getFirst().kind())+" (parcial)"
+                    :current.status().startsWith("Feriado")?"Feriado":current.available()==0?"Sin jornada":"");
+            var firstOpen=person.days().stream().filter(d->d.available()>0).map(Day::date).findFirst().orElse(null);
+            LocalDate backOn=fullToday.isPresent()?firstOpen:null;
             LocalDate freeFrom=today; boolean beyond=false;
             if(until!=null){
                 freeFrom=null;
                 for(var day:person.days())if(day.date().isAfter(until)&&day.available()>0){freeFrom=day.date();break;}
                 beyond=freeFrom==null;
+            }else if(fullToday.isPresent()||person.days().stream().anyMatch(d->!d.absences().isEmpty()&&(firstOpen==null||d.date().isBefore(firstOpen)))){
+                // Sin asignaciones pero ausente: no está disponible hasta que vuelve.
+                freeFrom=firstOpen; beyond=firstOpen==null;
             }
-            var first=person.days().stream().filter(d->d.available()>0).findFirst();
-            int freePct=first.map(d->Math.max(0,100-d.allocations().stream().mapToInt(Allocation::percent).sum())).orElse(0);
-            people.add(new Availability(person.member(),until,freeFrom,beyond,freePct,avail30,free30,segments));
+            int freePct=Math.max(0,100-current.allocations().stream().mapToInt(Allocation::percent).sum());
+            people.add(new Availability(person.member(),until,freeFrom,beyond,freePct,avail30,free30,segments,todayStatus,backOn,upcoming));
         }
         var progress=new ArrayList<ProjectProgress>();
         for(var project:board.projects()){

@@ -22,6 +22,19 @@ public class CapacityExcel {
         String text=String.join(" · ",projects.entrySet().stream().map(p->p.getKey()+" "+hours(p.getValue())).toList());
         return new Totals(available,assigned,free,overload,text);
     }
+    /** Días y horas de ausencia por tipo, p. ej. "Vacaciones 5 días (42,00 h)". */
+    static String absences(CapacityService.Member member,List<CapacityService.Day> days){
+        var totals=new TreeMap<String,double[]>();
+        for(var d:days){
+            if(d.absences().isEmpty())continue;
+            var t=totals.computeIfAbsent(CapacityService.ABSENCE_LABELS.get(d.absences().getFirst()),k->new double[2]);
+            t[0]+=(double)d.away()/member.minutes()[d.date().getDayOfWeek().getValue()-1];t[1]+=d.away();
+        }
+        return String.join(" · ",totals.entrySet().stream().map(e->{
+            String n=new java.text.DecimalFormat("0.##",java.text.DecimalFormatSymbols.getInstance(Locale.forLanguageTag("es-CL"))).format(e.getValue()[0]);
+            return e.getKey()+" "+n+(n.equals("1")?" día (":" días (")+hours((int)e.getValue()[1])+")";
+        }).toList());
+    }
     public byte[] render(String type,CapacityService.Board b,Long projectId,CapacityService.Forecast forecast) throws IOException {
         try(var wb=new SXSSFWorkbook(80); var buffer=new ByteArrayOutputStream()){
             try{
@@ -46,7 +59,9 @@ public class CapacityExcel {
             var p=b.people().get(i); Row r=s.createRow(i+1);str(r,0,p.member().name());
             for(int j=0;j<p.days().size();j++){
                 var day=p.days().get(j);Cell c=r.createCell(j+1);
-                c.setCellValue(day.assigned()/60d);
+                if(day.available()==0&&!day.absences().isEmpty())c.setCellValue(CapacityService.ABSENCE_LABELS.get(day.absences().getFirst()));
+                else if(day.status().startsWith("Feriado"))c.setCellValue("Feriado");
+                else c.setCellValue(day.assigned()/60d);
                 String state=day.available()==0?"off":day.overload()>0?"warn":day.assigned()>0?"busy":"free";
                 c.setCellStyle(stateStyle.computeIfAbsent(state,k->{
                     var st=wb.createCellStyle();st.setDataFormat(wb.createDataFormat().getFormat("0.00"));
@@ -72,26 +87,27 @@ public class CapacityExcel {
         str(r,3,a==null?"":a.project());num(r,4,a==null?0:a.percent());num(r,5,a==null?0:a.minutes()/60d);str(r,6,d.status());
     }
     private static void monthly(Workbook wb,CapacityService.Board b){
-        var s=wb.createSheet("Mensual");head(s,"Persona","Disponible (h)","Asignado (h)","Libre (h)","Sobrecarga (h)","Proyectos","Desde","Hasta");
-        s.setColumnWidth(5,58*256);
+        var s=wb.createSheet("Mensual");head(s,"Persona","Disponible (h)","Asignado (h)","Libre (h)","Sobrecarga (h)","Proyectos","Desde","Hasta","Ausencias");
+        s.setColumnWidth(5,58*256);s.setColumnWidth(8,58*256);
         int i=1;for(var p:b.people()){
             Row r=s.createRow(i++);Totals t=totals(p.days());str(r,0,p.member().name());
             num(r,1,t.available()/60d);num(r,2,t.assigned()/60d);num(r,3,t.free()/60d);num(r,4,t.overload()/60d);
-            str(r,5,t.projects());str(r,6,b.start().toString());str(r,7,b.end().toString());
+            str(r,5,t.projects());str(r,6,b.start().toString());str(r,7,b.end().toString());str(r,8,absences(p.member(),p.days()));
         }
     }
     private static void annual(Workbook wb,CapacityService.Board b){
         var s=wb.createSheet("Resumen anual");var h=s.createRow(0);str(h,0,"Persona");s.setColumnWidth(0,27*256);
         for(int m=0;m<12;m++){str(h,m+1,MONTHS[m]);s.setColumnWidth(m+1,28*256);}
         s.createFreezePane(1,1);var d=wb.createSheet("Detalle por mes");
-        head(d,"Persona","Mes","Disponible (h)","Asignado (h)","Libre (h)","Sobrecarga (h)","Proyectos");
+        head(d,"Persona","Mes","Disponible (h)","Asignado (h)","Libre (h)","Sobrecarga (h)","Proyectos","Ausencias");d.setColumnWidth(7,58*256);
         int i=1,j=1;for(var p:b.people()){
             Row r=s.createRow(i++);str(r,0,p.member().name());
             for(int m=1;m<=12;m++){
-                int month=m;Totals t=totals(p.days().stream().filter(pday->pday.date().getMonthValue()==month).toList());
-                str(r,m,hours(t.free())+" libres · "+hours(t.overload())+" sobrecarga");
+                int month=m;var monthDays=p.days().stream().filter(pday->pday.date().getMonthValue()==month).toList();
+                Totals t=totals(monthDays);String away=absences(p.member(),monthDays);
+                str(r,m,hours(t.free())+" libres · "+hours(t.overload())+" sobrecarga"+(away.isEmpty()?"":" · "+away));
                 var row=d.createRow(j++);str(row,0,p.member().name());str(row,1,MONTHS[m-1]);num(row,2,t.available()/60d);
-                num(row,3,t.assigned()/60d);num(row,4,t.free()/60d);num(row,5,t.overload()/60d);str(row,6,t.projects());
+                num(row,3,t.assigned()/60d);num(row,4,t.free()/60d);num(row,5,t.overload()/60d);str(row,6,t.projects());str(row,7,away);
             }
         }
     }
@@ -99,7 +115,7 @@ public class CapacityExcel {
         var s=wb.createSheet("Equipo por proyecto");var h=s.createRow(0);str(h,0,"Persona");
         var dates=b.start().datesUntil(b.end().plusDays(1)).toList();
         for(int d=0;d<dates.size();d++){str(h,1+d*2,dates.get(d)+" h");str(h,2+d*2,dates.get(d)+" %");s.setColumnWidth(1+d*2,19*256);s.setColumnWidth(2+d*2,19*256);}
-        int totalCol=1+dates.size()*2;str(h,totalCol,"Aporte (h)");s.setColumnWidth(0,26*256);s.createFreezePane(1,1);
+        int totalCol=1+dates.size()*2;str(h,totalCol,"Aporte (h)");str(h,totalCol+1,"Ausencias en la semana");s.setColumnWidth(totalCol+1,45*256);s.setColumnWidth(0,26*256);s.createFreezePane(1,1);
         int i=1;
         for(var p:b.people()){
             if(p.days().stream().flatMap(d->d.allocations().stream()).noneMatch(a->a.projectId()==project))continue;
@@ -109,7 +125,7 @@ public class CapacityExcel {
                 int mins=a==null?0:a.minutes();sum+=mins;
                 num(r,col++,mins/60d);num(r,col++,a==null?0:a.percent());
             }
-            num(r,totalCol,sum/60d);
+            num(r,totalCol,sum/60d);str(r,totalCol+1,absences(p.member(),p.days()));
         }
         var meta=wb.createSheet("Proyección");head(meta,"Proyecto","Horas totales","Horas cubiertas","Pendiente (h)","Término estimado");
         var r=meta.createRow(1);str(r,0,f.project().name());if(f.project().effortMinutes()!=null)num(r,1,f.project().effortMinutes()/60d);

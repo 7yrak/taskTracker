@@ -57,3 +57,5 @@ table.grid th.name button{margin-top:4px;padding:2px 6px;font-size:.72rem}
 [data-kind=FERIADO]{--kind:#a5b4fc}
 .cell.holiday{background:var(--bg-surface-2)!important}.cell.holiday .code{inset:0;background:#a5b4fc;font-size:.8rem}
 .holidays{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px;margin:8px 0}.holidays span{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.pill.away{background:#facc15;color:#111827}.avail td small{display:block}
+.avail td:nth-child(3),.avail td:nth-child(4){white-space:nowrap}.avail td .seg{white-space:normal;min-width:190px}

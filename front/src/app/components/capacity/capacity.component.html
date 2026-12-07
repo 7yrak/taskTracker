@@ -23,14 +23,15 @@
   @if(view==='availability'){
     @if(overview();as o){
       <p class="hint">Quién está asignado hasta cuándo y desde qué día queda libre para otro proyecto (próximos 12 meses). Ordenado por quién se libera primero.</p>
-      <div class="table-wrap"><table class="avail"><thead><tr><th>Persona</th><th>Hoy</th><th>Asignado hasta</th><th>Libre desde</th><th>Asignaciones</th><th>Próx. 30 días</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="avail"><thead><tr><th>Persona</th><th>Hoy</th><th>Asignado hasta</th><th>Libre desde</th><th>Asignaciones</th><th>Próximas ausencias</th><th>Próx. 30 días</th><th></th></tr></thead><tbody>
         @for(a of availabilityRows();track a.member.id){
           <tr>
             <th>{{a.member.name}}</th>
-            <td><span class="pill" [class.free]="a.freePercentToday>=100" [class.part]="a.freePercentToday>0&&a.freePercentToday<100">{{a.freePercentToday>=100?'Libre':a.freePercentToday>0?a.freePercentToday+'% libre':'Ocupado'}}</span></td>
+            <td>@if(a.todayStatus){<span class="pill away">{{a.todayStatus}}</span>@if(a.backOn){<small>Vuelve {{fmt(a.backOn)}}</small>}}@else{<span class="pill" [class.free]="a.freePercentToday>=100" [class.part]="a.freePercentToday>0&&a.freePercentToday<100">{{a.freePercentToday>=100?'Libre':a.freePercentToday>0?a.freePercentToday+'% libre':'Ocupado'}}</span>}</td>
             <td>{{a.assignedUntil?fmt(a.assignedUntil):'Sin asignaciones'}}</td>
             <td><strong>{{a.freeBeyondHorizon?'Después de '+fmt(o.horizonEnd):a.freeFrom===o.today?'Ya está libre':fmt(a.freeFrom)}}</strong></td>
             <td>@for(s of a.segments;track $index){<div class="seg"><i class="dot" [style.background]="colorOf(s.projectId)"></i>{{s.project}} · {{s.percent}}% · {{fmt(s.startsOn)}} → {{fmt(s.endsOn)}}</div>}@empty{<small>Sin asignaciones</small>}</td>
+            <td>@for(x of a.upcoming.slice(0,4);track x.id){<div class="seg"><span class="tag" [attr.data-kind]="x.kind">{{kindCode(x.kind)}}</span>{{kindName(x.kind)}} · {{fmt(x.startsOn)}}@if(x.endsOn!==x.startsOn){ → {{fmt(x.endsOn)}}}</div>}@empty{<small>Ninguna</small>}@if(a.upcoming.length>4){<small>y {{a.upcoming.length-4}} más</small>}</td>
             <td>{{hours(a.freeMinutes30)}} libres de {{hours(a.availableMinutes30)}}</td>
             <td><button (click)="assignFromAvailability(a)">Asignar</button> <button (click)="removePerson(a.member)" [disabled]="working()" title="Sacar del planificador">Quitar</button></td>
           </tr>
@@ -126,14 +127,14 @@
     }
     @if(view==='monthly'){
       <h2>{{longMonths[month-1]}} {{year}}</h2>
-      <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Disponible</th><th>Asignado</th><th>Libre</th><th>Sobrecarga</th><th>Proyectos</th></tr></thead><tbody>
-        @for(p of b.people;track p.member.id){@let t=totals(p.days);<tr><th>{{p.member.name}}</th><td>{{hours(t.available)}}</td><td>{{hours(t.assigned)}}</td><td>{{hours(t.free)}}</td><td [class.over]="t.overload">{{hours(t.overload)}}</td><td>@for(v of t.projects;track v[0]){<div>{{v[0]}} · {{hours(v[1])}}</div>}</td></tr>}
+      <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Disponible</th><th>Asignado</th><th>Libre</th><th>Sobrecarga</th><th>Proyectos</th><th>Ausencias</th></tr></thead><tbody>
+        @for(p of b.people;track p.member.id){@let t=totals(p.days);<tr><th>{{p.member.name}}</th><td>{{hours(t.available)}}</td><td>{{hours(t.assigned)}}</td><td>{{hours(t.free)}}</td><td [class.over]="t.overload">{{hours(t.overload)}}</td><td>@for(v of t.projects;track v[0]){<div>{{v[0]}} · {{hours(v[1])}}</div>}</td><td>@for(x of awayTotals(p);track x.kind){<div class="seg"><span class="tag" [attr.data-kind]="x.kind">{{kindCode(x.kind)}}</span>{{kindName(x.kind)}} · {{x.days}} {{x.days==='1'?'día':'días'}}</div>}@empty{<small>—</small>}</td></tr>}
       </tbody></table></div>
     }
     @if(view==='annual'){
       <h2>Resumen anual {{year}}</h2><p class="hint">Las horas libres y la sobrecarga se muestran por separado. Abre un mes para el detalle.</p>
       <div class="table-wrap"><table class="annual"><thead><tr><th class="person">Persona</th>@for(n of months;track n;let i=$index){<th><button (click)="monthlyAt(i+1)">{{n}}</button></th>}</tr></thead><tbody>
-        @for(p of b.people;track p.member.id){<tr><th class="person">{{p.member.name}}</th>@for(n of months;track n;let i=$index){@let t=totals(p.days,i+1);<td [class.over]="t.overload"><small>{{hours(t.assigned)}} / {{hours(t.available)}}</small><div>{{hours(t.free)}} libres</div>@if(t.overload){<div>Exceso {{hours(t.overload)}}</div>}</td>}</tr>}
+        @for(p of b.people;track p.member.id){<tr><th class="person">{{p.member.name}}</th>@for(n of months;track n;let i=$index){@let t=totals(p.days,i+1);<td [class.over]="t.overload"><small>{{hours(t.assigned)}} / {{hours(t.available)}}</small><div>{{hours(t.free)}} libres</div>@if(t.overload){<div>Exceso {{hours(t.overload)}}</div>}@for(x of awayTotals(p,i+1);track x.kind){<div [title]="kindName(x.kind)"><span class="tag" [attr.data-kind]="x.kind">{{kindCode(x.kind)}}</span>{{x.days}} d</div>}</td>}</tr>}
       </tbody></table></div>
     }
     @if(view==='project'){
