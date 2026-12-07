@@ -1,55 +1,93 @@
 <main class="capacity">
-  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><button (click)="export()" [disabled]="loading() || !board()">Descargar Excel</button></header>
+  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><button (click)="export()" [disabled]="loading() || !board() || view==='availability'">Descargar Excel</button></header>
   <nav aria-label="Vistas de capacidad">
+    <button (click)="choose('daily')" [class.selected]="view==='daily'">Equipo por día</button>
+    <button (click)="choose('availability')" [class.selected]="view==='availability'">Disponibilidad</button>
     <button (click)="choose('project')" [class.selected]="view==='project'">Proyecto</button>
     <button (click)="choose('monthly')" [class.selected]="view==='monthly'||view==='annual'">Mensual</button>
-    <button (click)="choose('daily')" [class.selected]="view==='daily'">Diaria</button>
   </nav>
   @if(error()){<p role="alert" class="error">{{error()}}</p>}
   @if(message()){<p role="status" class="notice">{{message()}}</p>}
   @if(loading()){<p aria-live="polite">Calculando capacidad…</p>}
+  @if(view==='availability'){
+    @if(overview();as o){
+      <p class="hint">Quién está asignado hasta cuándo y desde qué día queda libre para otro proyecto (próximos 12 meses). Ordenado por quién se libera primero.</p>
+      <div class="table-wrap"><table class="avail"><thead><tr><th>Persona</th><th>Hoy</th><th>Asignado hasta</th><th>Libre desde</th><th>Asignaciones</th><th>Próx. 30 días</th><th></th></tr></thead><tbody>
+        @for(a of availabilityRows();track a.member.id){
+          <tr>
+            <th>{{a.member.name}}</th>
+            <td><span class="pill" [class.free]="a.freePercentToday>=100" [class.part]="a.freePercentToday>0&&a.freePercentToday<100">{{a.freePercentToday>=100?'Libre':a.freePercentToday>0?a.freePercentToday+'% libre':'Ocupado'}}</span></td>
+            <td>{{a.assignedUntil?fmt(a.assignedUntil):'Sin asignaciones'}}</td>
+            <td><strong>{{a.freeBeyondHorizon?'Después de '+fmt(o.horizonEnd):a.freeFrom===o.today?'Ya está libre':fmt(a.freeFrom)}}</strong></td>
+            <td>@for(s of a.segments;track $index){<div class="seg"><i class="dot" [style.background]="colorOf(s.projectId)"></i>{{s.project}} · {{s.percent}}% · {{fmt(s.startsOn)}} → {{fmt(s.endsOn)}}</div>}@empty{<small>Sin asignaciones</small>}</td>
+            <td>{{hours(a.freeMinutes30)}} libres de {{hours(a.availableMinutes30)}}</td>
+            <td><button (click)="assignFromAvailability(a)">Asignar</button></td>
+          </tr>
+        }
+      </tbody></table></div>
+      <h2>Avance de horas por proyecto</h2>
+      @if(!o.projects.length){<p class="hint">Define las horas totales de un proyecto en la vista Proyecto para ver su avance aquí.</p>}
+      <div class="table-wrap"><table><thead><tr><th>Proyecto</th><th>Horas totales</th><th>Consumidas</th><th>Por consumir</th><th>Avance</th><th>Término estimado</th><th>Personas</th></tr></thead><tbody>
+        @for(p of o.projects;track p.projectId){
+          <tr>
+            <th><i class="dot" [style.background]="colorOf(p.projectId)"></i>{{p.name}}</th>
+            <td>{{hours(p.effortMinutes)}}</td><td>{{hours(p.consumedMinutes)}}</td>
+            <td [class.over]="p.remainingMinutes>0">{{hours(p.effortMinutes-p.consumedMinutes)}}@if(p.remainingMinutes>0){<small>{{hours(p.remainingMinutes)}} sin personas asignadas</small>}</td>
+            <td><div class="bar" [attr.aria-label]="pct(p)+'%'"><span [style.width.%]="pct(p)" [style.background]="colorOf(p.projectId)"></span></div><small>{{pct(p)}}%</small></td>
+            <td>{{p.finish?fmt(p.finish):'Sin fecha: falta asignar horas'}}</td>
+            <td>@for(c of p.contributions;track c.memberId){<div>{{c.name}} · {{hours(c.forecastMinutes)}}</div>}</td>
+          </tr>
+        }
+      </tbody></table></div>
+    }
+  }
   @if(board();as b){
     @if(!b.calendarDocumented){<p class="notice">Año sin calendario nacional completo verificado. Revisa los feriados móviles y agrega los que falten antes de comprometer fechas.</p>}
-    @if(view!=='project'){
+    @if(view!=='project'&&view!=='availability'){
       <div class="tools">
-        <label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="changeYear()"></label>
-        <label>Persona <select [(ngModel)]="memberFilter" (change)="reload(view==='daily')"><option [ngValue]="0">Todo el equipo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+        @if(view!=='daily'){<label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="changeYear()"></label>}
+        <label>Persona <select [(ngModel)]="memberFilter" (change)="reload()"><option [ngValue]="0">Todo el equipo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
         @if(view==='monthly'){
           <label>Mes <select [(ngModel)]="month" (change)="reload()">@for(n of longMonths;track n;let i=$index){<option [ngValue]="i+1">{{n}}</option>}</select></label>
           <button (click)="choose('annual')">Ver año</button>
         }
         @if(view==='annual'){<button (click)="choose('monthly')">Volver al mes</button>}
         @if(view==='daily'){
-          <label>Ir a fecha <input type="date" [(ngModel)]="goTo" (change)="jumpTo(goTo)"></label>
-          <button (click)="goTo=now();jumpTo(goTo)">Hoy</button><button (click)="openCopy()">Copiar semana anterior</button>
+          <button (click)="shiftGrid(-1)" aria-label="Retroceder">‹</button>
+          <label>Desde <input type="date" [(ngModel)]="goTo" (change)="jumpTo(goTo)"></label>
+          <button (click)="shiftGrid(1)" aria-label="Avanzar">›</button>
+          <button (click)="goTo=now();jumpTo(goTo)">Hoy</button>
+          <label>Ver <select [(ngModel)]="gridDays" (change)="reload()"><option [ngValue]="28">4 semanas</option><option [ngValue]="56">8 semanas</option><option [ngValue]="91">13 semanas</option><option [ngValue]="182">6 meses</option></select></label>
         }
       </div>
     }
     @if(view==='daily'){
-      <p class="hint">Una columna por día, de enero a diciembre. Selecciona una celda para editar solo ese día.</p>
-      <div class="daily" #dayScroll (scroll)="scrolled()" tabindex="0" aria-label="Calendario horizontal de todo el año">
-        <div class="daily-row headings">
-          <span class="person">Persona</span><span class="space" [style.width.px]="beforeWidth()"></span>
-          @for(d of dayWindow();track d.date){<span class="date">{{label(d.date)}}</span>}
-          <span class="space" [style.width.px]="afterWidth()"></span>
-        </div>
-        @for(p of b.people;track p.member.id){
-          <div class="daily-row">
-            <div class="person"><strong>{{p.member.name}}</strong><button (click)="openAssign(p.member,null,'WEEK')">Asignar semana</button><button (click)="openCalendar(p.member)">Jornada y ausencias</button></div>
-            <span class="space" [style.width.px]="beforeWidth()"></span>
-            @for(d of p.days.slice(offset(),offset()+16);track d.date){
-              <div class="date entry" [class.off]="!d.available" [class.over]="d.overload>0">
-                @if(d.status){<small>{{d.status}}</small>}
-                @if(d.available){
-                  @for(a of d.allocations;track a.projectId){<span class="allocation" [title]="a.project">{{a.project}} · {{a.percent}}%</span>}
-                  <button (click)="openAssign(p.member,d,'DAY')" [attr.aria-label]="'Editar asignación de '+p.member.name+' el '+d.date">{{d.allocations.length?'Editar %':'+ Asignar'}}</button>
-                  <small>{{hours(d.assigned)}} / {{hours(d.available)}} disponibles</small>
-                }@else{<small>0 h disponibles</small>}
-              </div>
+      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto en ese período. El color es el proyecto; si hay dos, la celda se divide según el porcentaje.</p>
+      <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}<span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
+      <div class="sheet" tabindex="0" aria-label="Asignación del equipo por día">
+        <table class="grid">
+          <thead>
+            <tr><th class="name" rowspan="2">Persona</th>@for(m of monthBands();track m.label){<th class="band" [attr.colspan]="m.span">{{m.label}}</th>}</tr>
+            <tr>@for(d of allDates();track d.date){<th class="day" [class.today]="d.date===now()" [class.sat]="dow(d.date)==='s'||dow(d.date)==='d'">{{dayNum(d.date)}}<small>{{dow(d.date)}}</small></th>}</tr>
+          </thead>
+          <tbody>
+            @for(p of b.people;track p.member.id){
+              @let av=availability(p.member.id);
+              <tr>
+                <th class="name">
+                  <strong>{{p.member.name}}</strong>
+                  @if(av){<small>{{av.assignedUntil?'Asignado hasta '+fmt(av.assignedUntil):'Sin asignaciones'}}</small><small class="free">{{av.freeBeyondHorizon?'Libre después de '+fmt(o2()):av.freeFrom===now()?'Libre ahora':'Libre desde '+fmt(av.freeFrom)}}</small>}
+                  <button (click)="openCalendar(p.member)">Jornada y ausencias</button>
+                </th>
+                @for(d of p.days;track d.date;let i=$index){
+                  <td class="cell" [class.off]="!d.available" [class.over]="d.overload>0" [class.today]="d.date===now()" [class.sel]="isSel(p,i)"
+                      [style]="cellStyle(d)" [attr.title]="cellTitle(p,d)"
+                      (mousedown)="startSel(p,i,$event)" (mouseenter)="overSel(p,i)"></td>
+                }
+              </tr>
             }
-            <span class="space" [style.width.px]="afterWidth()"></span>
-          </div>
-        }
+          </tbody>
+        </table>
       </div>
     }
     @if(view==='monthly'){
@@ -83,32 +121,19 @@
   }
   @if(drawer){
     <section class="drawer" aria-label="Editar capacidad">
-      <div class="drawer-title"><h2>{{drawer==='assign'?'Asignación':drawer==='copy'?'Copiar semana anterior':'Jornada y ausencias'}}</h2><button (click)="drawer=null" aria-label="Cerrar">×</button></div>
+      <div class="drawer-title"><h2>{{drawer==='range'?'Asignar a un proyecto':'Jornada y ausencias'}}</h2><button (click)="drawer=null" aria-label="Cerrar">×</button></div>
       @if(error()){<p class="error" role="alert">{{error()}}</p>}
-      @if(drawer==='assign'){
-        <p>{{person?.name}} · {{basis==='WEEK'?'Semana':'Solo este día'}}</p>
-        <p>Fecha: {{label(date)}}</p>
-        @if(day){<p>{{hours(day.available)}} disponibles. Escribe el porcentaje: las horas se calculan solas.</p>}
-        @for(e of edits;track $index;let i=$index){
-          <div class="edit-row">
-            <select [(ngModel)]="e.projectId" aria-label="Proyecto">@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select>
-            <input [(ngModel)]="e.percent" type="number" min="0" max="100" aria-label="Porcentaje"><span>%</span>
-            @if(day){<span>{{hours(day.available*e.percent/100)}}</span>}
-            <button (click)="edits.splice(i,1)" aria-label="Quitar proyecto">×</button>
-          </div>
-        }
-        <button (click)="addEdit()">+ Añadir proyecto</button><p><strong>Total: {{sumEdits()}}%</strong></p>
-        <button class="primary" (click)="saveRules()" [disabled]="working()">{{basis==='WEEK'?'Guardar semana':'Guardar solo este día'}}</button>
-      }
-      @if(drawer==='copy'){
-        <label>Semana nueva <input type="date" [(ngModel)]="week" (change)="previewCopy(false)"></label>
-        <label>Persona <select [(ngModel)]="copyPerson" (change)="previewCopy(false)"><option [ngValue]="0">Equipo completo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
-        <p>Se copian los porcentajes habituales, no las horas ni las excepciones. No se reemplazan planes existentes.</p>
-        @for(row of copyRows;track row.memberId){
-          <p>{{row.name}}: @if(row.alreadyPlanned){Se omite: ya tiene plan o hay un conflicto.}@else{ {{hours(row.minutes)}} · {{row.daysUnavailable}} días sin disponibilidad.}</p>
-        }@empty{<p>No hay asignaciones semanales anteriores para copiar.</p>}
-        @if(message()){<p class="notice">{{message()}}</p>}
-        <button class="primary" (click)="previewCopy(true)" [disabled]="working()||!copyRows.length">Confirmar copia</button>
+      @if(drawer==='range'&&person){
+        <h3>{{person.name}}</h3>
+        <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
+        <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
+        <label>Porcentaje de su jornada <input type="number" min="0" max="100" step="5" [(ngModel)]="rangePercent"> <small>0 quita este proyecto en el período</small></label>
+        @if(rangeDay();as rd){@if(rd.available){<p class="hint">Un día completo son {{hours(rd.available)}}; con {{rangePercent||0}}% serían {{hours(rd.available*(rangePercent||0)/100)}} por día laborable.</p>}}
+        <button class="primary" (click)="saveRange()" [disabled]="working()">Guardar asignación</button>
+        <h3>Asignaciones de {{person.name}}</h3>
+        @for(r of personRanges;track r.id){
+          <p class="seg"><i class="dot" [style.background]="colorOf(r.projectId)"></i>{{projectName(r.projectId)}} · {{r.percent}}% · {{fmt(r.startsOn)}} → {{fmt(r.endsOn)}} <button (click)="removeRange(r.id)" [disabled]="working()">Quitar</button></p>
+        }@empty{<p class="hint">Aún no tiene asignaciones por período.</p>}
       }
       @if(drawer==='calendar'&&person){
         <h3>{{person.name}}</h3>

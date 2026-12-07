@@ -17,6 +17,7 @@ public class CapacityController {
     public record Setup(List<CapacityService.Member> people,List<CapacityService.Project> projects,LocalDate today){}
     public record MemberPlan(int[] minutes,String region){}
     public record Assignment(LocalDate date,String basis,List<CapacityService.RuleEdit> projects){}
+    public record RangeEdit(long projectId,LocalDate from,LocalDate to,int percent){}
     public record Copy(LocalDate week, Long memberId, boolean confirm){}
     public record ClosedDay(LocalDate date,String region,String label){}
     @GetMapping("/setup") public Setup setup(){return new Setup(service.members(),service.projects(),CapacityService.today());}
@@ -41,6 +42,15 @@ public class CapacityController {
     @PutMapping("/people/{id}/assignments") public ResponseEntity<Void> assignments(@PathVariable long id,@RequestBody Assignment p){
         service.setRules(id,p.date(),p.basis(),p.projects());return ResponseEntity.noContent().build();
     }
+    @GetMapping("/overview") public CapacityService.Overview overview(){return service.overview();}
+    @GetMapping("/people/{id}/ranges") public List<CapacityService.RangeItem> personRanges(@PathVariable long id,@RequestParam LocalDate from,@RequestParam LocalDate to){
+        CapacityService.validateRange(from,to,366*3);
+        return service.ranges(from,to).stream().filter(r->r.memberId()==id).toList();
+    }
+    @PutMapping("/people/{id}/ranges") public ResponseEntity<Void> setRange(@PathVariable long id,@RequestBody RangeEdit e){
+        service.setRange(id,e.projectId(),e.from(),e.to(),e.percent());return ResponseEntity.noContent().build();
+    }
+    @DeleteMapping("/ranges/{id}") public ResponseEntity<Void> deleteRange(@PathVariable long id){service.deleteRange(id);return ResponseEntity.noContent().build();}
     @PostMapping("/copy-week") public List<CapacityService.CopyItem> copy(@RequestBody Copy p){return service.copy(p.week(),p.memberId(),p.confirm());}
     @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam LocalDate from,@RequestParam LocalDate to){return service.absences(from,to);}
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
