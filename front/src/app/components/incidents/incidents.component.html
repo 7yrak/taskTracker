@@ -93,34 +93,69 @@
       </div>
     </div>
   } @else {
+    <div class="cards" role="group" aria-label="Vistas rápidas">
+      @for (c of cards(); track c.id) {
+        <button type="button" class="card" [attr.data-card]="c.id" [class.active]="quick() === c.id && !status()"
+          [attr.aria-pressed]="quick() === c.id && !status()" (click)="pickCard(c.id)">
+          <mat-icon>{{ c.icon }}</mat-icon><b>{{ c.total }}</b><span>{{ c.label }}</span>
+        </button>
+      }
+    </div>
+
     <div class="filters">
-      <label>Ver
-        <select [ngModel]="filter()" (ngModelChange)="filter.set($event)">
-          <option value="OPEN">Abiertos ({{ openCount() }})</option>
-          <option value="ALL">Todos ({{ incidents().length }})</option>
-          @for (c of counts(); track c.status) { <option [value]="c.status">{{ label(c.status) }} ({{ c.total }})</option> }
+      <label class="wide">Buscar <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Número, resumen, responsable o comentario" /></label>
+      <label>Estado
+        <select [ngModel]="status()" (ngModelChange)="pickStatus($event)">
+          <option value="">Cualquiera</option>
+          @for (s of statuses(); track s) { <option [value]="s">{{ label(s) }}</option> }
         </select>
       </label>
-      <label>Buscar <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Número, resumen o responsable" /></label>
+      <label>Prioridad
+        <select [ngModel]="priorityFilter()" (ngModelChange)="priorityFilter.set($event)">
+          <option value="">Todas</option>
+          @for (p of priorities(); track p) { <option [value]="'' + p">{{ p }}</option> }
+        </select>
+      </label>
+      <label>Responsable
+        <select [ngModel]="person()" (ngModelChange)="person.set($event)">
+          <option value="">Todos</option>
+          <option value="-">Sin responsable</option>
+          @for (p of people(); track p) { <option [value]="p">{{ p }}</option> }
+        </select>
+      </label>
+      <label>Abierto desde <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></label>
+      <label>Hasta <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></label>
+      @if (filtering()) { <button mat-button (click)="clear()"><mat-icon>filter_alt_off</mat-icon> Limpiar</button> }
     </div>
+
+    <p class="count" aria-live="polite">{{ visible().length }} de {{ incidents().length }} incidentes</p>
 
     <div class="scroll">
       <table>
-        <thead><tr><th>Incidente</th><th>Resumen</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th>Apertura</th><th>Plazo</th></tr></thead>
+        <thead><tr>
+          @for (c of columns; track c.label) {
+            <th [attr.aria-sort]="c.by && sort().by === c.by ? (sort().desc ? 'descending' : 'ascending') : null">
+              @if (c.by) {
+                <button type="button" class="sort" (click)="order(c.by)">{{ c.label }}
+                  <span aria-hidden="true">{{ sort().by === c.by ? (sort().desc ? '▼' : '▲') : '' }}</span></button>
+              } @else { {{ c.label }} }
+            </th>
+          }
+        </tr></thead>
         <tbody>
           @for (i of visible(); track i.row.number) {
-            <tr [class.selected]="selected() === i.row.number">
+            <tr class="item" [class.selected]="selected() === i.row.number" [class.late]="overdue(i.row)">
               <td><button type="button" class="link" (click)="toggle(i.row)" [attr.aria-expanded]="selected() === i.row.number">{{ i.row.number }}</button></td>
               <td class="summary">{{ i.row.summary }}@if (i.lastComment) { <small>{{ i.lastComment }}</small> }</td>
               <td>
-                <select [attr.aria-label]="'Estado de ' + i.row.number" (change)="setStatus(i.row, $any($event.target).value)" [disabled]="busy()">
+                <select class="pill" [attr.data-tone]="tone(i.row.status)" [attr.aria-label]="'Estado de ' + i.row.number" (change)="setStatus(i.row, $any($event.target).value)" [disabled]="busy()">
                   @for (s of statuses(); track s) { <option [value]="s" [selected]="s === i.row.status">{{ label(s) }}</option> }
                 </select>
               </td>
-              <td>{{ i.row.priority ?? '—' }}</td>
+              <td><span class="priority" [attr.data-p]="i.row.priority">{{ i.row.priority ?? '—' }}</span></td>
               <td>{{ i.row.assignee || '—' }}</td>
               <td class="date">{{ i.row.openedAt | date: 'dd-MM-yy HH:mm' }}</td>
-              <td class="date" [class.overdue]="overdue(i.row)">{{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}</td>
+              <td class="date" [class.overdue]="overdue(i.row)">{{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}<small>{{ remaining(i.row) }}</small></td>
             </tr>
             @if (selected() === i.row.number) {
               <tr class="detail">

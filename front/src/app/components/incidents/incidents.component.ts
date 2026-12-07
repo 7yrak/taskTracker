@@ -24,6 +24,20 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'Estado', priority: 'Prioridad', assignee: 'Responsable', summary: 'Resumen', openedAt: 'Apertura', targetAt: 'Plazo',
 };
 
+type Quick = 'OPEN' | 'OVERDUE' | 'UNASSIGNED' | 'HIGH' | 'DONE' | 'ALL';
+type Sort = 'number' | 'status' | 'priority' | 'assignee' | 'openedAt' | 'targetAt';
+
+const isOpen = (row: Row) => row.status !== 'Restored' && row.status !== 'Closed';
+const isOverdue = (row: Row) => isOpen(row) && !!row.targetAt && new Date(row.targetAt) < new Date();
+const QUICK: { id: Quick; label: string; icon: string; match: (row: Row) => boolean }[] = [
+  { id: 'OPEN', label: 'Abiertos', icon: 'pending_actions', match: isOpen },
+  { id: 'OVERDUE', label: 'Plazo vencido', icon: 'alarm', match: isOverdue },
+  { id: 'UNASSIGNED', label: 'Sin responsable', icon: 'person_off', match: r => isOpen(r) && !r.assignee },
+  { id: 'HIGH', label: 'Prioridad 1 y 2', icon: 'priority_high', match: r => isOpen(r) && r.priority !== null && r.priority <= 2 },
+  { id: 'DONE', label: 'Resueltos', icon: 'task_alt', match: r => !isOpen(r) },
+  { id: 'ALL', label: 'Todos', icon: 'list', match: () => true },
+];
+
 @Component({
   selector: 'app-incidents',
   imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule],
@@ -36,8 +50,19 @@ export class IncidentsComponent implements OnInit {
 
   readonly fields = FIELD_LABELS;
   incidents = signal<Incident[]>([]);
-  filter = signal('OPEN');
+  quick = signal<Quick>('OPEN');
+  status = signal('');
+  priorityFilter = signal('');
+  person = signal('');
+  from = signal('');
+  to = signal('');
   search = signal('');
+  sort = signal<{ by: Sort; desc: boolean }>({ by: 'openedAt', desc: true });
+  readonly columns: { by: Sort | null; label: string }[] = [
+    { by: 'number', label: 'Incidente' }, { by: null, label: 'Resumen' }, { by: 'status', label: 'Estado' },
+    { by: 'priority', label: 'Prioridad' }, { by: 'assignee', label: 'Responsable' },
+    { by: 'openedAt', label: 'Apertura' }, { by: 'targetAt', label: 'Plazo' },
+  ];
   error = signal('');
   success = signal('');
   busy = signal(false);
@@ -55,23 +80,61 @@ export class IncidentsComponent implements OnInit {
   close = new Set<string>();
 
   statuses = computed(() => [...new Set([...Object.keys(STATUS_LABELS), ...this.incidents().map(i => i.row.status)])]);
-  counts = computed(() => this.statuses()
-    .map(status => ({ status, total: this.incidents().filter(i => i.row.status === status).length }))
-    .filter(c => c.total));
-  openCount = computed(() => this.incidents().filter(i => this.isOpen(i.row)).length);
-  visible = computed(() => {
-    const filter = this.filter();
-    const text = this.search().trim().toLowerCase();
-    return this.incidents().filter(({ row }) =>
-      (filter === 'ALL' || (filter === 'OPEN' ? this.isOpen(row) : row.status === filter))
-      && (!text || `${row.number} ${row.summary} ${row.assignee}`.toLowerCase().includes(text)));
+  people = computed(() => [...new Set(this.incidents().map(i => i.row.assignee).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')));
+  priorities = computed(() => [...new Set(this.incidents().map(i => i.row.priority).filter((p): p is number => p !== null))].sort((a, b) => a - b));
+  openCount = computed(() => this.incidents().filter(i => isOpen(i.row)).length);
+
+  /** Todo lo filtrado salvo las tarjetas, para que sus números sigan a los demás filtros. */
+  private filtered = computed(() => {
+    const status = this.status(), priority = this.priorityFilter(), person = this.person();
+    const from = this.from(), to = this.to(), text = this.search().trim().toLowerCase();
+    return this.incidents().filter(({ row, lastComment }) => {
+      const day = row.openedAt?.slice(0, 10) ?? '';
+      return (!status || row.status === status)
+        && (!priority || String(row.priority) === priority)
+        && (!person || (person === '-' ? !row.assignee : row.assignee === person))
+        && (!from || day >= from) && (!to || (!!day && day <= to))
+        && (!text || `${row.number} ${row.summary} ${row.assignee} ${lastComment}`.toLowerCase().includes(text));
+    });
   });
+  cards = computed(() => QUICK.map(q => ({ ...q, total: this.filtered().filter(i => q.match(i.row)).length })));
+  visible = computed(() => {
+    const match = QUICK.find(q => q.id === this.quick())!.match;
+    const { by, desc } = this.sort();
+    return this.filtered().filter(i => match(i.row)).sort((a, b) => {
+      const x = a.row[by], y = b.row[by];
+      // Los vacíos van al final en cualquier sentido.
+      if (x === null || x === '') return y === null || y === '' ? 0 : 1;
+      if (y === null || y === '') return -1;
+      return String(x).localeCompare(String(y), 'es', { numeric: true }) * (desc ? -1 : 1);
+    });
+  });
+  filtering = computed(() => this.quick() !== 'OPEN'
+    || !!(this.status() || this.priorityFilter() || this.person() || this.from() || this.to() || this.search()));
+
+  pickCard(id: Quick) { this.status.set(''); this.quick.set(id); }
+  /** Elegir un estado muestra todos los que lo tengan, estén abiertos o resueltos. */
+  pickStatus(status: string) { this.status.set(status); this.quick.set(status ? 'ALL' : 'OPEN'); }
+  order(by: Sort) { this.sort.update(s => ({ by, desc: s.by === by ? !s.desc : by === 'openedAt' })); }
+  clear() {
+    this.quick.set('OPEN');
+    for (const f of [this.status, this.priorityFilter, this.person, this.from, this.to, this.search]) f.set('');
+  }
+  /** "vence en 2 d" o "vencido hace 5 h" para los abiertos con plazo. */
+  remaining(row: Row) {
+    if (!isOpen(row) || !row.targetAt) return '';
+    const hours = (new Date(row.targetAt).getTime() - Date.now()) / 36e5;
+    const size = Math.abs(hours) < 24 ? `${Math.max(1, Math.round(Math.abs(hours)))} h` : `${Math.round(Math.abs(hours) / 24)} d`;
+    return hours < 0 ? `vencido hace ${size}` : `vence en ${size}`;
+  }
+  tone(status: string) {
+    return ({ Open: 'open', 'Work In Progress': 'progress', Reopen: 'reopen', Restored: 'done', Closed: 'closed' } as Record<string, string>)[status] ?? 'closed';
+  }
 
   ngOnInit() { this.load(); }
 
   label(status: string) { return STATUS_LABELS[status] ?? status; }
-  isOpen(row: Row) { return row.status !== 'Restored' && row.status !== 'Closed'; }
-  overdue(row: Row) { return this.isOpen(row) && !!row.targetAt && new Date(row.targetAt) < new Date(); }
+  overdue(row: Row) { return isOverdue(row); }
   shown(diff: Diff, value: string) { return diff.field === 'status' ? this.label(value) : value; }
   of(kind: Item['kind']) { return this.preview()?.items.filter(i => i.kind === kind) ?? []; }
   flagged() { return this.preview()?.items.filter(i => i.warnings.length) ?? []; }
