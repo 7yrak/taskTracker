@@ -24,7 +24,7 @@ class CapacityMigrationTest {
     }
     @Test void addsCapacityRangeOnADatabaseThatAlreadyHadAPartialCapacitySchema() throws Exception {
         base("mig_existing",true);
-        assertEquals(4,flyway("mig_existing").migrate().migrationsExecuted);
+        assertEquals(5,flyway("mig_existing").migrate().migrationsExecuted);
         assertTrue(exists("mig_existing","capacity_range"));
         assertEquals(0,flyway("mig_existing").migrate().migrationsExecuted);
     }

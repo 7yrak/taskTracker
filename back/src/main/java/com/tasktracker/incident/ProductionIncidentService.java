@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -28,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProductionIncidentService {
     public record Row(String number, String status, Integer priority, String assignee, String summary,
                       LocalDateTime openedAt, LocalDateTime modifiedAt, LocalDateTime targetAt) {}
-    public record Incident(Row row, String lastComment) {}
+    public record Incident(Row row, String lastComment, Long assigneeId) {}
     public record Entry(LocalDateTime at, String detail, boolean comment) {}
     public record Diff(String field, String current, String file, boolean manual) {}
     /** kind: NEW, CHANGED, SAME o MISSING (abierto en el portal y ausente en la planilla). */
@@ -37,9 +38,14 @@ public class ProductionIncidentService {
     public record Choice(Row row, List<String> take) {}
     public record Apply(List<Choice> items, List<String> close) {}
     public record Result(int created, int updated, int closed) {}
-    public record Edit(String status, Integer priority, String assignee, String comment) {}
+    /** memberId enlaza a una persona de Equipo; assignee deja un texto libre (vacío = sin responsable). */
+    public record Edit(String status, Integer priority, String assignee, String comment, Long memberId) {}
+    private record Member(long id, String name) {}
 
     private static final Set<String> DONE = Set.of("restored", "closed");
+    // El nombre sale de Equipo cuando hay enlace, para que un cambio de nombre se refleje aquí.
+    private static final String SELECT = "SELECT p.*, COALESCE(m.name, p.assignee) AS responsible FROM prod_incident p "
+        + "LEFT JOIN team_members m ON m.id = p.assignee_id";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
     private final JdbcTemplate db;
 
@@ -52,7 +58,7 @@ public class ProductionIncidentService {
     }
     private static Row row(ResultSet r) throws SQLException {
         return new Row(r.getString("number"), r.getString("status"), (Integer) r.getObject("priority"),
-            r.getString("assignee"), r.getString("summary"), time(r, "opened_at"), time(r, "modified_at"), time(r, "target_at"));
+            r.getString("responsible"), r.getString("summary"), time(r, "opened_at"), time(r, "modified_at"), time(r, "target_at"));
     }
     private static boolean open(String status) { return !DONE.contains(status.toLowerCase(Locale.ROOT)); }
 
@@ -60,8 +66,8 @@ public class ProductionIncidentService {
         Map<String, String> comments = new HashMap<>();
         db.query("SELECT number,detail FROM prod_incident_log WHERE comment ORDER BY id",
             r -> { comments.put(r.getString(1), r.getString(2)); });
-        return db.query("SELECT * FROM prod_incident ORDER BY opened_at DESC, number DESC",
-            (r, i) -> new Incident(row(r), comments.getOrDefault(r.getString("number"), "")));
+        return db.query(SELECT + " ORDER BY p.opened_at DESC, p.number DESC",
+            (r, i) -> new Incident(row(r), comments.getOrDefault(r.getString("number"), ""), (Long) r.getObject("assignee_id", Long.class)));
     }
 
     public List<Entry> log(String number) {
@@ -69,13 +75,14 @@ public class ProductionIncidentService {
             (r, i) -> new Entry(time(r, "at"), r.getString(2), r.getBoolean(3)), number);
     }
 
-    private record Stored(Row row, String fileStatus, Integer filePriority, String fileAssignee) {}
+    private record Stored(Row row, String fileStatus, Integer filePriority, String fileAssignee, Long assigneeId) {}
 
     private Map<String, Stored> stored() {
         Map<String, Stored> all = new LinkedHashMap<>();
-        db.query("SELECT * FROM prod_incident ORDER BY number", r -> {
+        db.query(SELECT + " ORDER BY p.number", r -> {
             all.put(r.getString("number"), new Stored(row(r), r.getString("file_status"),
-                (Integer) r.getObject("file_priority"), r.getString("file_assignee")));
+                (Integer) r.getObject("file_priority"), r.getString("file_assignee"),
+                r.getObject("assignee_id", Long.class)));
         });
         return all;
     }
@@ -92,13 +99,46 @@ public class ProductionIncidentService {
         String status = edit.status() == null ? c.status() : clean(edit.status(), 60);
         if (status.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado no puede quedar vacío.");
         Integer priority = edit.priority() == null ? c.priority() : edit.priority();
-        String assignee = edit.assignee() == null ? c.assignee() : clean(edit.assignee(), 160);
-        db.update("UPDATE prod_incident SET status=?,priority=?,assignee=? WHERE number=?", status, priority, assignee, number);
+        String assignee = c.assignee();
+        Long assigneeId = s.assigneeId();
+        if (edit.memberId() != null) {
+            Member member = members().stream().filter(m -> m.id() == edit.memberId()).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esa persona no está en Equipo."));
+            assignee = clean(member.name(), 160);
+            assigneeId = member.id();
+        } else if (edit.assignee() != null && !clean(edit.assignee(), 160).equals(c.assignee())) {
+            assignee = clean(edit.assignee(), 160);
+            assigneeId = null;
+        }
+        db.update("UPDATE prod_incident SET status=?,priority=?,assignee=?,assignee_id=? WHERE number=?",
+            status, priority, assignee, assigneeId, number);
         if (!status.equals(c.status())) note(number, "Estado: " + c.status() + " → " + status, false);
         if (!Objects.equals(priority, c.priority())) note(number, "Prioridad: " + text(c.priority()) + " → " + text(priority), false);
         if (!assignee.equals(c.assignee())) note(number, "Responsable: " + text(c.assignee()) + " → " + text(assignee), false);
         String comment = clean(edit.comment(), 2500);
         if (!comment.isEmpty()) note(number, comment, true);
+    }
+
+    private List<Member> members() {
+        return db.query("SELECT id,name FROM team_members", (r, i) -> new Member(r.getLong(1), r.getString(2)));
+    }
+
+    private static Set<String> words(String name) {
+        String plain = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        Set<String> words = new HashSet<>(Arrays.asList(plain.toLowerCase(Locale.ROOT).split("[^a-z]+")));
+        words.remove("");
+        return words;
+    }
+    /** «Sergio Fica» es «Fica Troncoso, Sergio Javier»: todas las palabras del nombre corto (mínimo dos) están en el otro. */
+    static boolean samePerson(String one, String other) {
+        if (Objects.equals(one, other)) return true;
+        Set<String> a = words(one), b = words(other);
+        return Math.min(a.size(), b.size()) >= 2 && (a.containsAll(b) || b.containsAll(a));
+    }
+    /** Persona de Equipo que corresponde al texto de la planilla, solo si no hay duda. */
+    private static Member match(List<Member> members, String text) {
+        List<Member> found = members.stream().filter(m -> samePerson(m.name(), text) && words(m.name()).size() >= 2).toList();
+        return found.size() == 1 ? found.get(0) : null;
     }
 
     private static String clean(String value, int max) {
@@ -133,7 +173,8 @@ public class ProductionIncidentService {
         List<Diff> diffs = new ArrayList<>();
         diff(diffs, "status", c.status(), f.status(), !Objects.equals(c.status(), s.fileStatus()));
         diff(diffs, "priority", c.priority(), f.priority(), !Objects.equals(c.priority(), s.filePriority()));
-        diff(diffs, "assignee", c.assignee(), f.assignee(), !Objects.equals(c.assignee(), s.fileAssignee()));
+        if (!samePerson(c.assignee(), f.assignee()))
+            diff(diffs, "assignee", c.assignee(), f.assignee(), !samePerson(c.assignee(), s.fileAssignee()));
         diff(diffs, "summary", c.summary(), f.summary(), false);
         diff(diffs, "openedAt", c.openedAt(), f.openedAt(), false);
         diff(diffs, "targetAt", c.targetAt(), f.targetAt(), false);
@@ -157,6 +198,7 @@ public class ProductionIncidentService {
     @Transactional
     public Result apply(Apply request) {
         Map<String, Stored> current = stored();
+        List<Member> members = members();
         int created = 0, updated = 0, closed = 0;
         for (Choice choice : request.items() == null ? List.<Choice>of() : request.items()) {
             Row f = choice.row();
@@ -169,6 +211,7 @@ public class ProductionIncidentService {
                         + "file_status,file_priority,file_assignee) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     number, clean(f.status(), 60), f.priority(), clean(f.assignee(), 160), clean(f.summary(), 1000),
                     f.openedAt(), f.modifiedAt(), f.targetAt(), clean(f.status(), 60), f.priority(), clean(f.assignee(), 160));
+                link(number, match(members, f.assignee()));
                 note(number, "Cargado desde la planilla con estado " + f.status(), false);
                 created++;
                 continue;
@@ -186,6 +229,12 @@ public class ProductionIncidentService {
                 take.contains("openedAt") ? f.openedAt() : c.openedAt(), modified,
                 take.contains("targetAt") ? f.targetAt() : c.targetAt(),
                 clean(f.status(), 60), f.priority(), clean(f.assignee(), 160), number);
+            if (take.contains("assignee")) {
+                db.update("UPDATE prod_incident SET assignee_id=NULL WHERE number=?", number);
+                link(number, match(members, assignee));
+            } else if (s.assigneeId() == null) {
+                link(number, match(members, assignee));
+            }
             for (Diff d : diffs(s, f)) {
                 if (take.contains(d.field())) note(number, "Planilla · " + label(d.field()) + ": " + d.current() + " → " + d.file(), false);
             }
@@ -194,10 +243,15 @@ public class ProductionIncidentService {
         for (String number : request.close() == null ? List.<String>of() : request.close()) {
             Stored s = current.get(number);
             if (s == null || !open(s.row().status())) continue;
-            edit(number, new Edit("Closed", null, null, null));
+            edit(number, new Edit("Closed", null, null, null, null));
             closed++;
         }
         return new Result(created, updated, closed);
+    }
+
+    private void link(String number, Member member) {
+        if (member != null)
+            db.update("UPDATE prod_incident SET assignee_id=?,assignee=? WHERE number=?", member.id(), clean(member.name(), 160), number);
     }
 
     private static String label(String field) {
