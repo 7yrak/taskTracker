@@ -1,8 +1,9 @@
 <main class="capacity">
-  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><button (click)="export()" [disabled]="loading() || !board() || view==='availability'">Descargar Excel</button></header>
+  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><button (click)="export()" [disabled]="loading() || !board() || view==='availability' || view==='absences'">Descargar Excel</button></header>
   <nav aria-label="Vistas de capacidad">
     <button (click)="choose('daily')" [class.selected]="view==='daily'">Equipo por día</button>
     <button (click)="choose('availability')" [class.selected]="view==='availability'">Disponibilidad</button>
+    <button (click)="choose('absences')" [class.selected]="view==='absences'">Vacaciones y ausencias</button>
     <button (click)="choose('project')" [class.selected]="view==='project'">Proyecto</button>
     <button (click)="choose('monthly')" [class.selected]="view==='monthly'||view==='annual'">Mensual</button>
   </nav>
@@ -51,7 +52,28 @@
       </tbody></table></div>
     }
   }
-  @if(board();as b){
+  @if(view==='absences'){
+    <p class="hint">Registra vacaciones, licencias, días administrativos y permisos. Descuentan horas disponibles y se ven en la grilla.</p>
+    <div class="tools absence-form">
+      <label>Persona <select [(ngModel)]="absencePerson"><option [ngValue]="0">Elegir…</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+      <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
+      <label>Desde <input type="date" [(ngModel)]="absenceStart" (change)="absenceEnd=absenceStart"></label>
+      <label>Hasta <input type="date" [(ngModel)]="absenceEnd"></label>
+      <label>Duración <select [(ngModel)]="duration"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select></label>
+        @if(duration==='HOURS'){<label>Horas <input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="absenceHours"></label>}
+      <button class="primary" (click)="saveListAbsence()" [disabled]="working()||!absencePerson">Registrar</button>
+    </div>
+    <div class="tools"><label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="reload()"></label></div>
+    <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
+      @for(a of absences;track a.id){
+        <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [attr.data-kind]="a.kind">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
+      }@empty{<tr><td colspan="6">No hay ausencias registradas en {{year}}.</td></tr>}
+    </tbody></table></div>
+    <h2>Feriados de Chile {{year}}</h2>
+    <p class="hint">Se cargan solos. Solo los excepcionales (por ejemplo, elecciones) se agregan a mano desde «Jornada» en la grilla.</p>
+    <div class="holidays">@for(h of holidayList;track h.date+h.region){<span><i class="tag" data-kind="FERIADO">F</i>{{fmt(h.date)}} · {{h.label}}@if(h.manual){ (agregado)}</span>}</div>
+  }
+  @if(view!=='availability'&&view!=='absences'?board():null;as b){
     @if(!b.calendarDocumented){<p class="notice">Año sin calendario nacional completo verificado. Revisa los feriados móviles y agrega los que falten antes de comprometer fechas.</p>}
     @if(view!=='project'&&view!=='availability'){
       <div class="tools">
@@ -72,8 +94,8 @@
       </div>
     }
     @if(view==='daily'){
-      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto en ese período. El color es el proyecto; si hay dos, la celda se divide según el porcentaje.</p>
-      <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}<span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
+      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto o marcarle vacaciones, licencia u otra ausencia. El color es el proyecto; si hay dos, la celda se divide según el porcentaje.</p>
+      <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [attr.data-kind]="t[0]">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
       <div class="sheet" tabindex="0" aria-label="Asignación del equipo por día">
         <table class="grid">
           <thead>
@@ -87,13 +109,14 @@
                 <th class="name">
                   <strong>{{p.member.name}}</strong>
                   @if(av){<small>{{av.assignedUntil?'Asignado hasta '+fmt(av.assignedUntil):'Sin asignaciones'}}</small><small class="free">{{av.freeBeyondHorizon?'Libre después de '+fmt(o2()):av.freeFrom===now()?'Libre ahora':'Libre desde '+fmt(av.freeFrom)}}</small>}
-                  <button (click)="openCalendar(p.member)">Jornada y ausencias</button>
+                  <button (click)="openAbsence(p.member)">+ Ausencia</button>
+                  <button (click)="openCalendar(p.member)">Jornada</button>
                   <button (click)="removePerson(p.member)" [disabled]="working()" title="Sacar del planificador">Quitar</button>
                 </th>
                 @for(d of p.days;track d.date;let i=$index){
-                  <td class="cell" [class.off]="!d.available" [class.over]="d.overload>0" [class.today]="d.date===now()" [class.sel]="isSel(p,i)"
+                  <td class="cell" [class.off]="!d.available&&!d.absences.length" [attr.data-kind]="d.absences[0]" [class.away]="!d.available&&d.absences.length" [class.holiday]="isHoliday(d)" [class.over]="d.overload>0" [class.today]="d.date===now()" [class.sel]="isSel(p,i)"
                       [style]="cellStyle(d)" [attr.title]="cellTitle(p,d)"
-                      (mousedown)="startSel(p,i,$event)" (mouseenter)="overSel(p,i)"></td>
+                      (mousedown)="startSel(p,i,$event)" (mouseenter)="overSel(p,i)">@if(d.absences.length){<b class="code">{{kindCode(d.absences[0])}}</b>}@else if(isHoliday(d)){<b class="code">F</b>}</td>
                 }
               </tr>
             }
@@ -132,10 +155,22 @@
   }
   @if(drawer){
     <section class="drawer" aria-label="Editar capacidad">
-      <div class="drawer-title"><h2>{{drawer==='range'?'Asignar a un proyecto':'Jornada y ausencias'}}</h2><button (click)="drawer=null" aria-label="Cerrar">×</button></div>
+      <div class="drawer-title"><h2>{{drawer!=='range'?'Jornada y feriados':mode==='project'?'Asignar a un proyecto':'Registrar ausencia'}}</h2><button (click)="drawer=null" aria-label="Cerrar">×</button></div>
       @if(error()){<p class="error" role="alert">{{error()}}</p>}
       @if(drawer==='range'&&person){
         <h3>{{person.name}}</h3>
+        <div class="tools"><button [class.selected]="mode==='project'" (click)="mode='project'">Proyecto</button><button [class.selected]="mode==='absence'" (click)="mode='absence'">Vacaciones / ausencia</button></div>
+        @if(mode==='absence'){
+        <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
+        <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
+        <label>Duración <select [(ngModel)]="duration"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select></label>
+        @if(duration==='HOURS'){<label>Horas <input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="absenceHours"></label>}
+        <p><button class="primary" (click)="saveDrawerAbsence()" [disabled]="working()">Registrar ausencia</button></p>
+        <h3>Ausencias de {{person.name}}</h3>
+        @for(a of personAbsences();track a.id){
+          <p class="seg"><span class="tag" [attr.data-kind]="a.kind">{{kindCode(a.kind)}}</span>{{kindName(a.kind)}} · {{fmt(a.startsOn)}} → {{fmt(a.endsOn)}} · {{spanName(a)}} <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></p>
+        }@empty{<p class="hint">Sin ausencias cercanas a esa fecha.</p>}
+        }@else{
         <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
         <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
         <label>Porcentaje de su jornada <input type="number" min="0" max="100" step="5" [(ngModel)]="rangePercent"> <small>0 quita este proyecto en el período</small></label>
@@ -145,20 +180,14 @@
         @for(r of personRanges;track r.id){
           <p class="seg"><i class="dot" [style.background]="colorOf(r.projectId)"></i>{{projectName(r.projectId)}} · {{r.percent}}% · {{fmt(r.startsOn)}} → {{fmt(r.endsOn)}} <button (click)="removeRange(r.id)" [disabled]="working()">Quitar</button></p>
         }@empty{<p class="hint">Aún no tiene asignaciones por período.</p>}
+        }
       }
       @if(drawer==='calendar'&&person){
         <h3>{{person.name}}</h3>
-        <p class="hint">Jornada base: ajusta las horas por día. Si no está configurada, se usa 8 h de lunes a viernes.</p>
-        <div class="schedule">@for(n of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];track n;let i=$index){<label>{{n}} <input type="number" min="0" max="24" step="0.25" [(ngModel)]="scheduleNumbers[i]"></label>}</div>
+        <p class="hint">Jornada base: ajusta las horas por día. Si no está configurada, se usan 42 h semanales: 8,4 h (8 h 24 min) de lunes a viernes.</p>
+        <div class="schedule">@for(n of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];track n;let i=$index){<label>{{n}} <input type="number" min="0" max="24" step="0.1" [(ngModel)]="scheduleNumbers[i]"></label>}</div>
         <label>Región laboral <select [(ngModel)]="region">@for(r of regions;track r[0]){<option [value]="r[0]">{{r[1]}}</option>}</select></label>
         <button (click)="saveSchedule()" [disabled]="working()">Guardar jornada</button>
-        <h3>Registrar ausencia</h3>
-        <label>Motivo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
-        <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="absenceStart" (change)="absenceEnd=absenceStart"></label><label>Hasta <input type="date" [(ngModel)]="absenceEnd"></label></div>
-        <label class="check"><input type="checkbox" [(ngModel)]="fullDay"> Día completo</label>
-        @if(!fullDay){<div class="edit-row"><label>Horas desde inicio de jornada <input type="number" min="0" step="0.25" [(ngModel)]="absenceFrom"></label><label>Duración (h) <input type="number" min="0.25" step="0.25" [(ngModel)]="absenceHours"></label></div>}
-        <button (click)="addAbsence()" [disabled]="working()">Agregar ausencia</button>
-        @for(a of absences;track a.id){<p>{{a.startsOn}} a {{a.endsOn}} · {{a.kind}} <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></p>}
         <h3>Agregar feriado complementario</h3>
         <label>Fecha <input type="date" [(ngModel)]="closureDate"></label>
         <label>Nombre <input maxlength="80" [(ngModel)]="closureLabel"></label>

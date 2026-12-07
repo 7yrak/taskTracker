@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../../config/api.config';
 interface Member {id:number;name:string;minutes:number[];region:string}
 interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null}
 interface Allocation {projectId:number;project:string;percent:number;minutes:number}
-interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[]}
+interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[];absences:string[]}
 interface Person {member:Member;days:Day[]}
 interface Board {start:string;end:string;projects:Project[];people:Person[];calendarDocumented:boolean}
 interface Setup {people:Member[];projects:Project[];today:string}
@@ -18,7 +18,8 @@ interface Segment {projectId:number;project:string;startsOn:string;endsOn:string
 interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[]}
 interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;finish:string|null;contributions:{memberId:number;name:string;forecastMinutes:number}[]}
 interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[];others:Member[]}
-type View='project'|'monthly'|'daily'|'annual'|'availability';
+type View='project'|'monthly'|'daily'|'annual'|'availability'|'absences';
+interface AbsenceRow {id:number;memberId:number;startsOn:string;endsOn:string;kind:string;fromMinute:number;toMinute:number}
 const palette=['#2f6fed','#e8590c','#2b9348','#9c36b5','#d6336c','#0c8599','#c9a400','#6741d9','#e03131','#5c940d','#1098ad','#a66a2c'];
 const months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const longMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -50,8 +51,10 @@ export class CapacityComponent {
     drawer:'range'|'calendar'|null=null;
     person:Member|null=null;
     scheduleNumbers:number[]=[]; region='CL';
-    absenceStart='';absenceEnd='';absenceType='VACACIONES';fullDay=true;absenceFrom=0;absenceHours=4;
-    absences:{id:number;memberId:number;startsOn:string;endsOn:string;kind:string;fromMinute:number;toMinute:number}[]=[];
+    absenceStart='';absenceEnd='';absenceType='VACACIONES';duration:'FULL'|'AM'|'PM'|'HOURS'='FULL';absenceHours=2;
+    absencePerson=0;mode:'project'|'absence'='project';
+    absences:AbsenceRow[]=[];
+    holidayList:{date:string;region:string;label:string;manual:boolean}[]=[];
     closureDate='';closureRegion='CL';closureLabel='';
     readonly types=[['VACACIONES','Vacaciones'],['LICENCIA','Licencia médica'],['ADMINISTRATIVO','Día administrativo'],['PERMISO','Permiso o salida'],['OTRA','Otra ausencia']];
     readonly regions=[['CL','Solo nacionales'],['CL-AP','Arica y Parinacota'],['CL-TA','Tarapacá'],['CL-AN','Antofagasta'],['CL-AT','Atacama'],['CL-CO','Coquimbo'],['CL-VS','Valparaíso'],['CL-RM','Metropolitana'],['CL-LI','O’Higgins'],['CL-ML','Maule'],['CL-NB','Ñuble'],['CL-BI','Biobío'],['CL-AR','Araucanía'],['CL-LR','Los Ríos'],['CL-LL','Los Lagos'],['CL-AI','Aysén'],['CL-MA','Magallanes']];
@@ -95,6 +98,7 @@ export class CapacityComponent {
                 this.overview.set(o);
                 if(this.view==='availability')return;
             }
+            if(this.view==='absences'){this.absenceStart=this.absenceStart||this.now();this.absenceEnd=this.absenceEnd||this.absenceStart;this.holidayList=await firstValueFrom(this.http.get<typeof this.holidayList>(this.api+'/holidays',{params:{year:this.year}}));await this.readAbsences();return;}
             const [from,to]=this.range();
             let params=new HttpParams().set('from',from).set('to',to);
             if(this.memberFilter&&this.view!=='project')params=params.set('memberId',this.memberFilter);
@@ -167,13 +171,13 @@ export class CapacityComponent {
     }
     availability(id:number){return this.overview()?.people.find(x=>x.member.id===id);}
     async openRange(m:Member,from:string,to:string){
-        this.person=m;this.drawer='range';this.error.set('');this.message.set('');
+        this.person=m;this.drawer='range';this.mode='project';this.duration='FULL';this.error.set('');this.message.set('');
         this.rangeFrom=from;this.rangeTo=to;
         this.rangeProject=this.rangeProject||this.projects()[0]?.id||0;
         const day=this.board()?.people.find(p=>p.member.id===m.id)?.days.find(d=>d.date===from);
         const used=day?.allocations.reduce((n,a)=>n+a.percent,0)??0;
         this.rangePercent=used<100?100-used:50;
-        await this.readRanges();
+        await Promise.all([this.readRanges(),this.readAbsences()]);
     }
     private async readRanges(){
         if(!this.person)return;
@@ -209,22 +213,51 @@ export class CapacityComponent {
     dow(s:string){return new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'narrow',timeZone:'UTC'});}
     openCalendar(p:Member){
         this.person=p; this.drawer='calendar';this.scheduleNumbers=p.minutes.map(x=>x/60);this.region=p.region;
-        this.absenceStart=this.gridStart||this.now();this.absenceEnd=this.absenceStart;this.closureDate=this.absenceStart;this.closureRegion='CL';
-        void this.readAbsences();
+        this.closureDate=this.gridStart||this.now();this.closureRegion='CL';
+    }
+    openAbsence(m:Member){
+        const from=this.now()>=this.gridStart?this.now():this.gridStart;
+        void this.openRange(m,from,from).then(()=>{this.mode='absence';this.cdr.markForCheck();});
     }
     private async readAbsences(){
+        // La vista de ausencias muestra el año elegido; el panel lateral, el entorno de la fecha seleccionada.
+        const params=this.view==='absences'?{from:this.year+'-01-01',to:this.year+'-12-31'}
+            :{from:this.add(this.rangeFrom||this.now(),-90),to:this.add(this.rangeFrom||this.now(),270)};
         try{
-            const rows=await firstValueFrom(this.http.get<typeof this.absences>(this.api+'/absences',{params:{from:this.year+'-01-01',to:this.year+'-12-31'}}));
-            this.absences=rows.filter(x=>x.memberId===this.person?.id);this.cdr.markForCheck();
+            this.absences=await firstValueFrom(this.http.get<AbsenceRow[]>(this.api+'/absences',{params}));
+            this.cdr.markForCheck();
         }catch(e){this.fail(e);}
     }
-    saveSchedule(){return this.act(()=>firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/schedule',{minutes:this.scheduleNumbers.map(h=>Math.round(h*60)),region:this.region})),'Jornada guardada.');}
-    addAbsence(){
-        const m=this.fullDay?0:Math.round(this.absenceFrom*60),n=this.fullDay?1440:m+Math.round(this.absenceHours*60);
-        return this.act(async()=>{await firstValueFrom(this.http.post(this.api+'/absences',{memberId:this.person!.id,startsOn:this.absenceStart,endsOn:this.absenceEnd,kind:this.absenceType,fromMinute:m,toMinute:n}));await this.readAbsences();},'Ausencia registrada; la proyección se recalculó.');
+    personAbsences(){return this.absences.filter(a=>a.memberId===this.person?.id);}
+    memberName(id:number){return this.people().find(m=>m.id===id)?.name??'Persona';}
+    isHoliday(d:Day){return d.status.startsWith('Feriado');}
+    kindName(k:string){return this.types.find(t=>t[0]===k)?.[1]??k;}
+    kindCode(k:string){return ({VACACIONES:'V',LICENCIA:'L',ADMINISTRATIVO:'A',PERMISO:'P'} as Record<string,string>)[k]??'O';}
+    spanName(a:AbsenceRow){
+        if(a.fromMinute===0&&a.toMinute===1440)return 'Día completo';
+        if(a.toMinute===1440)return 'Medio día (tarde)';
+        return this.hours(a.toMinute-a.fromMinute)+' desde el inicio de la jornada';
     }
+    private saveAbsence(member:Member,from:string,to:string){
+        if(!from||!to||to<from){this.error.set('Revisa las fechas de la ausencia.');return;}
+        // Medio día se calcula sobre la jornada más larga de lunes a viernes de la persona.
+        const half=Math.round(Math.max(...member.minutes.slice(0,5))/2);
+        const span={FULL:[0,1440],AM:[0,half],PM:[half,1440],HOURS:[0,Math.round(this.absenceHours*60)]}[this.duration];
+        if(span[1]<=span[0]){this.error.set('Indica cuántas horas dura la ausencia.');return;}
+        return this.act(async()=>{
+            await firstValueFrom(this.http.post(this.api+'/absences',{memberId:member.id,startsOn:from,endsOn:to,kind:this.absenceType,fromMinute:span[0],toMinute:span[1]}));
+            if(this.view!=='absences')await this.readAbsences();
+        },'Ausencia registrada para '+member.name+': '+this.kindName(this.absenceType)+'.');
+    }
+    saveDrawerAbsence(){return this.person?this.saveAbsence(this.person,this.rangeFrom,this.rangeTo):undefined;}
+    saveListAbsence(){
+        const member=this.people().find(m=>m.id===this.absencePerson);
+        if(!member){this.error.set('Elige a la persona.');return;}
+        return this.saveAbsence(member,this.absenceStart,this.absenceEnd);
+    }
+    saveSchedule(){return this.act(()=>firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/schedule',{minutes:this.scheduleNumbers.map(h=>Math.round(h*60)),region:this.region})),'Jornada guardada.');}
     deleteAbsence(id:number){
-        return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/absences/'+id));await this.readAbsences();},'Ausencia retirada.');
+        return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/absences/'+id));if(this.view!=='absences')await this.readAbsences();},'Ausencia retirada.');
     }
     saveHoliday(){return this.act(()=>firstValueFrom(this.http.put(this.api+'/holidays',{date:this.closureDate,region:this.closureRegion,label:this.closureLabel})),'Feriado complementario guardado.');}
     totals(days:Day[], month?:number){
@@ -240,7 +273,7 @@ export class CapacityComponent {
     planFor(d:Day){return d.allocations.find(a=>a.projectId===this.project);}
     monthlyAt(m:number){this.month=m;this.choose('monthly');}
     async export(){
-        if(!this.year||this.view==='project'&&!this.project)return;
+        if(!this.year||this.view==='absences'||this.view==='project'&&!this.project)return;
         let params=new HttpParams().set('year',this.year).set('month',this.month);
         if(this.view==='project')params=params.set('week',this.week).set('projectId',this.project);
         if(this.memberFilter&&this.view!=='project')params=params.set('memberId',this.memberFilter);

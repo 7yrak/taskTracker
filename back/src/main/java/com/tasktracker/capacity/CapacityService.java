@@ -13,7 +13,10 @@ import java.util.stream.Collectors;
 @Service
 public class CapacityService {
     static final ZoneId CHILE=ZoneId.of("America/Santiago");
-    static final int[] DEFAULT={480,480,480,480,480,0,0};
+    // 42 h semanales (Ley 21.561, desde abril de 2026): 8 h 24 min de lunes a viernes. Editable por persona.
+    static final int[] DEFAULT={504,504,504,504,504,0,0};
+    private static final Map<String,String> ABSENCE_LABELS=Map.of("VACACIONES","Vacaciones","LICENCIA","Licencia médica",
+        "ADMINISTRATIVO","Día administrativo","PERMISO","Permiso","OTRA","Otra ausencia");
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
     public record Member(long id,String name,int[] minutes,String region){}
@@ -23,7 +26,7 @@ public class CapacityService {
     public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute){}
     record Closing(LocalDate date,String region,String label){}
     public record Allocation(long projectId,String project,int percent,int minutes){}
-    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations){}
+    public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences){}
     public record Person(Member member,List<Day> days){}
     public record Board(LocalDate start,LocalDate end,List<Project> projects,List<Person> people,boolean calendarDocumented){}
     public record CopyItem(long memberId,String name,int rules,int minutes,int daysUnavailable,boolean alreadyPlanned){}
@@ -101,7 +104,9 @@ public class CapacityService {
                 String closed=holiday.getOrDefault(d,List.of()).stream()
                     .filter(x->x.region().equals("CL")||x.region().equals(member.region())).map(Closing::label).findFirst().orElse(ChileHolidays.label(d,member.region()));
                 int available=closed==null?work-CapacityMath.unavailable(work,spans):0;
-                String status=closed!=null?"Feriado · "+closed:work==0?"Sin jornada":available==0?"No disponible":available<work?"Disponibilidad parcial":"";
+                List<String> kinds=closed==null&&work>0?absent.stream().map(Absence::kind).distinct().toList():List.of();
+                String status=closed!=null?"Feriado · "+closed:work==0?"Sin jornada":kinds.isEmpty()?"":
+                    kinds.stream().map(k->ABSENCE_LABELS.getOrDefault(k,k)).collect(Collectors.joining(", "))+(available>0?" (parcial)":"");
                 var effective=new TreeMap<Long,Integer>();
                 for(var range:rangesByPerson.getOrDefault(member.id(),List.of()))
                     if(!d.isBefore(range.startsOn())&&!d.isAfter(range.endsOn()))effective.put(range.projectId(),range.percent());
@@ -114,7 +119,7 @@ public class CapacityService {
                     var entry=entries.get(pos); allocations.add(new Allocation(entry.getKey(),names.get(entry.getKey()),entry.getValue(),mins[pos]));
                 }
                 int assigned=Arrays.stream(mins).sum();
-                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations));
+                days.add(new Day(d,available,assigned,Math.max(0,available-assigned),Math.max(0,assigned-available),status,allocations,kinds));
             }
             rows.add(new Person(member,days));
         }
@@ -149,6 +154,17 @@ public class CapacityService {
         if(minutes==null||minutes.length!=7||Arrays.stream(minutes).anyMatch(x->x<0||x>1440)||!validRegion(region))bad("Jornada o región inválida.");
         db.update("DELETE FROM capacity_member WHERE member_id=?",person);
         db.update("INSERT INTO capacity_member VALUES (?,?,?,?,?,?,?,?,?)",person,minutes[0],minutes[1],minutes[2],minutes[3],minutes[4],minutes[5],minutes[6],region);
+    }
+    public record Holiday(LocalDate date,String region,String label,boolean manual){}
+    /** Feriados nacionales calculados del año, más los agregados a mano. */
+    public List<Holiday> holidays(int year){
+        checkDate(LocalDate.of(year,1,1));
+        var list=new ArrayList<Holiday>();
+        ChileHolidays.national(year).forEach((date,label)->list.add(new Holiday(date,"CL",label,false)));
+        list.addAll(db.query("SELECT closed_on,region,label FROM capacity_close WHERE closed_on BETWEEN ? AND ?",
+            (r,i)->new Holiday(r.getObject(1,LocalDate.class),r.getString(2),r.getString(3),true),LocalDate.of(year,1,1),LocalDate.of(year,12,31)));
+        list.sort(Comparator.comparing(Holiday::date));
+        return list;
     }
     @Transactional
     public void close(LocalDate d,String region,String label){
