@@ -19,6 +19,7 @@ public class IncidentService {
  private final TaskRepository tasks;
  private final TeamMemberRepository members;
  private final IncidentWorkflow workflow;
+ private final org.springframework.beans.factory.ObjectProvider<com.tasktracker.catalog.CatalogService> catalogs;
  @Transactional(readOnly=true) public List<IncidentDTO> all() { return incidents.findAllByOrderByCreatedAtDesc().stream().map(this::dto).toList(); }
  @Transactional(readOnly=true) public List<IncidentDTO> forProject(Long id) { return incidents.findByProjectIdOrderByCreatedAtDesc(id).stream().map(this::dto).toList(); }
  @Transactional(readOnly=true) public IncidentDTO get(Long id) { return dto(find(id)); }
@@ -64,14 +65,24 @@ public class IncidentService {
   return r.transition()==null ? result : transition(id,r.transition());
  }
  public IncidentDTO transition(Long id, IncidentTransitionRequest r) {
-  Incident i=locked(id); IncidentStatus from=i.getStatus(), to=workflow.next(from,r.action());
+  Incident i=locked(id); IncidentStatus from=i.getStatus(), to;
+  // Los estados propios son una pausa fuera del flujo: "MOVE:CODIGO" entra y "RESUME" vuelve a la etapa anterior.
+  boolean open=from!=IncidentStatus.CLOSED && from!=IncidentStatus.CANCELLED;
+  if(r.action().startsWith("MOVE:")) {
+   to=IncidentStatus.valueOf(r.action().substring(5));
+   if(!open || !to.isCustom() || to==from) throw new IllegalArgumentException("Acción no permitida para el estado actual");
+  } else if("RESUME".equals(r.action())) {
+   if(!from.isCustom()) throw new IllegalArgumentException("Acción no permitida para el estado actual");
+   to=i.getEvents().stream().filter(e -> e.getFromStatus()!=null && !e.getFromStatus().isCustom() && e.getToStatus()!=null && e.getToStatus().isCustom())
+    .max(Comparator.comparing(IncidentEvent::getId)).map(IncidentEvent::getFromStatus).orElse(IncidentStatus.REGISTERED);
+  } else to=workflow.next(from,r.action());
   String actor=r.actor();
-  if(to==IncidentStatus.DEVELOPMENT && i.getDeveloper()==null) throw new IllegalArgumentException("Debe seleccionar responsable de desarrollo");
+  if(to==IncidentStatus.DEVELOPMENT && !"RESUME".equals(r.action()) && i.getDeveloper()==null) throw new IllegalArgumentException("Debe seleccionar responsable de desarrollo");
   if("START".equals(r.action()) || "SEND_CERT".equals(r.action())) {
    if(i.getDeveloper()==null) throw new IllegalArgumentException("Debe seleccionar responsable de desarrollo");
    actor=i.getDeveloper().getName();
   }
-  if(to==IncidentStatus.CERT && i.getQa()==null) throw new IllegalArgumentException("Debe seleccionar responsable QA");
+  if(to==IncidentStatus.CERT && !"RESUME".equals(r.action()) && i.getQa()==null) throw new IllegalArgumentException("Debe seleccionar responsable QA");
   if("APPROVE_QA".equals(r.action()) || ("REJECT".equals(r.action()) && from==IncidentStatus.CERT)) {
    if(i.getQa()==null) throw new IllegalArgumentException("Debe seleccionar responsable QA"); actor=i.getQa().getName();
   }
@@ -90,7 +101,7 @@ public class IncidentService {
  }
  public IncidentDTO upload(Long id, String category, MultipartFile file) throws IOException {
   Incident i=locked(id);
-  if(!Set.of("INCIDENT","CORRECTION").contains(category)) throw new IllegalArgumentException("Categoría de evidencia no válida");
+  if(!evidenceType(category)) throw new IllegalArgumentException("Categoría de evidencia no válida");
   if(file.isEmpty() || file.getSize()>10*1024*1024) throw new IllegalArgumentException("El archivo debe contener datos y no superar 10 MB");
   byte[] data=file.getBytes(); String type=detectType(data);
   String name=Optional.ofNullable(file.getOriginalFilename()).orElse("evidencia").replaceAll("[\\\\/\\r\\n\\p{Cntrl}]","_");
@@ -99,7 +110,7 @@ public class IncidentService {
   boolean match=switch(type) { case "image/png" -> lower.endsWith(".png"); case "image/jpeg" -> lower.endsWith(".jpg") || lower.endsWith(".jpeg"); case "image/webp" -> lower.endsWith(".webp"); default -> lower.endsWith(".pdf"); };
   if(!match) throw new IllegalArgumentException("La extensión no corresponde al contenido del archivo");
   IncidentAttachment a=new IncidentAttachment(); a.setIncident(i); a.setCategory(category); a.setFilename(name); a.setContentType(type); a.setSize(data.length); a.setData(data); attachments.saveAndFlush(a);
-  event(i,"ATTACHMENT",i.getStatus(),i.getStatus(),i.getReporter(),"Evidencia " + (category.equals("INCIDENT") ? "del incidente: " : "de corrección: ")+name,null);
+  event(i,"ATTACHMENT",i.getStatus(),i.getStatus(),i.getReporter(),"Evidencia " + (category.equals("INCIDENT") ? "del incidente: " : category.equals("CORRECTION") ? "de corrección: " : "adjunta: ")+name,null);
   i.setUpdatedAt(LocalDateTime.now()); return dto(incidents.saveAndFlush(i));
  }
  @Transactional(readOnly=true) public IncidentAttachment attachment(Long id, Long attachmentId) {
@@ -124,5 +135,10 @@ public class IncidentService {
  }
  private IncidentDTO dto(Incident i) {
   return new IncidentDTO(i.getId(),i.getTitle(),i.getDescription(),i.getDetectedEnvironment(),i.getPriority(),i.getStatus(),i.getReporter(),i.getProject().getId(),i.getProject().getName(),i.getTask()==null?null:i.getTask().getId(),i.getTask()==null?null:i.getTask().getTitle(),i.getDeveloper()==null?null:i.getDeveloper().getId(),i.getDeveloper()==null?null:i.getDeveloper().getName(),i.getQa()==null?null:i.getQa().getId(),i.getQa()==null?null:i.getQa().getName(),i.getReproductionSteps(),i.getExpectedResult(),i.getActualResult(),i.getDueDate(),i.getCreatedAt(),i.getUpdatedAt(),i.getClosedAt(),i.getEvents().stream().map(e -> new IncidentDTO.Event(e.getId(),e.getType(),e.getFromStatus(),e.getToStatus(),e.getActor(),e.getObservation(),e.getEvidenceUrl(),e.getCreatedAt())).toList(),attachments.findMetadataByIncidentId(i.getId()).stream().map(a -> new IncidentDTO.Attachment(a.getId(),a.getCategory(),a.getFilename(),a.getContentType(),a.getSize(),a.getCreatedAt())).toList(),i.getReportedStatus(),i.getQaDeliveryDate(),i.getImportNotes(),i.getParent()==null?null:i.getParent().getId());
+ }
+ private boolean evidenceType(String code) {
+  if(Set.of("INCIDENT","CORRECTION").contains(code)) return true;
+  var catalog=catalogs.getIfAvailable();
+  return catalog!=null && catalog.all().stream().anyMatch(o -> o.catalog().equals("EVIDENCE_TYPE") && o.code().equals(code) && o.active());
  }
 }

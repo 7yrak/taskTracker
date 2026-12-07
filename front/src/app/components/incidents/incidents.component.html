@@ -27,7 +27,7 @@
       ><mat-label>Proyecto</mat-label
       ><mat-select [(ngModel)]="projectFilter">
         <mat-option value="">Todos</mat-option>
-        @for (p of projects; track p.id) {
+        @for (p of options(projectFilter); track p.id) {
           <mat-option [value]="p.id.toString()">{{ p.name }}</mat-option>
         }
       </mat-select></mat-form-field
@@ -114,7 +114,7 @@
         ><mat-icon>drag_indicator</mat-icon> Arrastra sobre una fila para hacerla hija. Suelta en un
         proyecto para dejarla sin padre o cambiarla de proyecto:</span
       >
-      @for (project of projects; track project.id) {
+      @for (project of options(); track project.id) {
         <span
           class="root-drop-zone"
           [attr.data-hierarchy-project]="project.id"
@@ -274,7 +274,7 @@
                     aria-label="Proyecto"
                     [disabled]="busy"
                   >
-                    @for (p of projects; track p.id) {
+                    @for (p of options(inlineForm.projectId); track p.id) {
                       <mat-option [value]="p.id">{{ p.name }}</mat-option>
                     }
                   </mat-select></mat-form-field
@@ -880,7 +880,7 @@
       <ul class="attachments">
         @for (a of selected.attachments; track a.id) {
           <li>
-            <span class="badge">{{ a.category === 'INCIDENT' ? 'Incidente' : 'Corrección' }}</span
+            <span class="badge">{{ a.category === 'INCIDENT' ? 'Incidente' : a.category === 'CORRECTION' ? 'Corrección' : evidenceLabels[a.category] }}</span
             ><button mat-button (click)="evidence(a)">{{ a.filename }}</button
             ><small
               >{{ a.size / 1024 | number: '1.0-0' }} KB ·
@@ -980,7 +980,7 @@
               required
             >
               <mat-option [value]="null">Seleccionar</mat-option>
-              @for (p of projects; track p.id) {
+              @for (p of options(form.projectId); track p.id) {
                 <mat-option [value]="p.id">{{ p.name }}</mat-option>
               }
             </mat-select></mat-form-field

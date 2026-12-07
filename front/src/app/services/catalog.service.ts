@@ -6,7 +6,7 @@ import { INCIDENT_STATUS_LABELS, IncidentStatus } from '../models/incident.model
 import { PRIORITY_LABELS, STATUS_LABELS } from '../models/task.model';
 import { PROJECT_STATUSES, PROJECT_STATUS_COLORS, PROJECT_STATUS_LABELS, TASK_PRIORITIES, TASK_STATUSES } from '../shared/task-ui-utils';
 
-export interface CatalogOption { catalog: string; code: string; label: string; color: string; letter: string; sortOrder: number; active: boolean }
+export interface CatalogOption { catalog: string; code: string; label: string; color: string; letter: string; sortOrder: number; active: boolean; builtin?: boolean }
 
 // Listas compartidas por las pantallas. Parten con los valores de fábrica y se reemplazan por los del mantenedor.
 export const INCIDENT_STATUSES = Object.keys(INCIDENT_STATUS_LABELS) as IncidentStatus[];

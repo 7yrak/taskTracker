@@ -13,7 +13,7 @@ class IncidentServiceTest {
   repo=mock(IncidentRepository.class);
   attachmentRepo=mock(IncidentAttachmentRepository.class);
   projectRepo=mock(ProjectRepository.class);
-  service=new IncidentService(repo,attachmentRepo,projectRepo,mock(TaskRepository.class),mock(TeamMemberRepository.class),new IncidentWorkflow());
+  service=new IncidentService(repo,attachmentRepo,projectRepo,mock(TaskRepository.class),mock(TeamMemberRepository.class),new IncidentWorkflow(),mock(org.springframework.beans.factory.ObjectProvider.class));
   incident=new Incident(); incident.setId(1L); incident.setTitle("Error"); incident.setDescription("Descripción"); incident.setReporter("Reportante"); incident.setPriority(TaskPriority.HIGH); incident.setDetectedEnvironment(IncidentEnvironment.PROD);
   Project p=new Project(); p.setId(1L); p.setName("Proyecto"); incident.setProject(p);
   TeamMember dev=new TeamMember(); dev.setId(2L); dev.setName("Desarrollo"); incident.setDeveloper(dev);

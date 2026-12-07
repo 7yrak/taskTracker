@@ -11,7 +11,7 @@ import { PdfMonth, calendarPdf } from './capacity-pdf';
 import { ProjectViewComponent } from './project-view.component';
 
 interface Member {id:number;name:string;minutes:number[];region:string}
-interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null}
+interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null;closed:boolean}
 interface Allocation {projectId:number;project:string;percent:number;minutes:number}
 interface Day {date:string;available:number;assigned:number;free:number;overload:number;status:string;allocations:Allocation[];absences:string[];away:number}
 interface Person {member:Member;days:Day[]}
@@ -81,7 +81,7 @@ export class CapacityComponent {
             const setup=await firstValueFrom(this.http.get<Setup>(this.api+'/setup'));
             this.now.set(setup.today);this.year=Number(setup.today.slice(0,4));this.month=Number(setup.today.slice(5,7));
             this.goTo=setup.today;this.gridStart=this.windowStart(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
-            this.project=setup.projects[0]?.id??0;this.closureDate=setup.today;await this.reload();
+            this.project=setup.projects.find(p=>!p.closed)?.id??0;this.closureDate=setup.today;await this.reload();
         }catch(e){this.fail(e);}
     }
     private fail(e:unknown){
@@ -163,6 +163,8 @@ export class CapacityComponent {
     /** Abre la grilla en la fecha elegida (desde la vista Proyecto). */
     showInCalendar(date:string){this.goTo=date;this.year=Number(date.slice(0,4));this.gridStart=this.windowStart(date);this.choose('daily');}
     colorOf(id:number){const ids=this.projects().map(p=>p.id).sort((a,b)=>a-b);const i=ids.indexOf(id);return palette[(i<0?0:i)%palette.length];}
+    /** Proyectos que se pueden elegir: los cerrados no se ofrecen, salvo el que ya está elegido al editar. */
+    openOnes(keep?:number){return this.projects().filter(p=>!p.closed||this.editingRange!==null&&p.id===keep);}
     projectName(id:number){return this.projects().find(p=>p.id===id)?.name??'Proyecto';}
     cellStyle(d:Day){
         let style=this.styles.get(d);
@@ -232,7 +234,7 @@ export class CapacityComponent {
     async openRange(m:Member,from:string,to:string){
         this.person=m;this.drawer='range';this.mode='project';this.editingRange=null;this.selFrom=from;this.selTo=to;this.duration='FULL';this.error.set('');this.message.set('');
         this.rangeFrom=from;this.rangeTo=to;
-        this.rangeProject=this.rangeProject||this.projects()[0]?.id||0;
+        this.rangeProject=this.openOnes(this.rangeProject).some(p=>p.id===this.rangeProject)?this.rangeProject:this.openOnes()[0]?.id??0;
         const day=this.board()?.people.find(p=>p.member.id===m.id)?.days.find(d=>d.date===from);
         const used=day?.allocations.reduce((n,a)=>n+a.percent,0)??0;
         this.rangePercent=used<100?100-used:50;

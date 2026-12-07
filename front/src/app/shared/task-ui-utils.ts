@@ -49,3 +49,8 @@ export function formatDateYmd(date: Date): string {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+/** Los proyectos cerrados no se ofrecen en selectores; se conserva el que un registro ya tiene elegido. */
+export function openProjects<T extends { id: number; status?: string }>(projects: readonly T[], keep?: number | string | null): T[] {
+  return projects.filter(p => p.status !== 'CLOSED' || String(p.id) === String(keep ?? ''));
+}

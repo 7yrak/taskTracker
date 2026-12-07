@@ -33,7 +33,6 @@ public class Project {
     @Column(length = 7)
     private String color;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", columnDefinition = "varchar(255) default 'INITIATED'")
     private ProjectStatus status;
 

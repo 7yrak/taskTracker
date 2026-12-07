@@ -291,6 +291,13 @@ class CapacityApiTest extends AuthTestSupport {
         for(String view:List.of("availability","absences"))
             mvc.perform(get("/api/capacity/excel/"+view+"?year="+start.getYear()).with(owner())).andExpect(status().isOk());
     }
+    @Test void closedProjectsAreFlaggedAndLeaveTheProgressTable(){
+        long p=project("Closed P");
+        service.setProject(p,new CapacityService.ProjectPlan(600,d("2027-01-04")));
+        var entity=projects.findById(p).orElseThrow();entity.setStatus(com.tasktracker.model.ProjectStatus.CLOSED);projects.save(entity);
+        assertTrue(service.projects().stream().filter(x->x.id()==p).findFirst().orElseThrow().closed());
+        assertTrue(service.overview().projects().stream().noneMatch(x->x.projectId()==p));
+    }
     @Test void overlappingAbsencesAreNotCountedTwice(){
         assertEquals(300,CapacityMath.unavailable(480,List.of(new CapacityMath.Span(30,240),new CapacityMath.Span(120,330))));
         assertEquals(1,Arrays.stream(CapacityMath.assignmentMinutes(1,new int[]{50,50})).sum());

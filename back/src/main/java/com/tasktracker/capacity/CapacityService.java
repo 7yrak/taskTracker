@@ -41,7 +41,7 @@ public class CapacityService {
     private final JdbcTemplate db;
     public CapacityService(JdbcTemplate db){this.db=db;}
     public record Member(long id,String name,int[] minutes,String region){}
-    public record Project(long id,String name,Integer effortMinutes,LocalDate startsOn){}
+    public record Project(long id,String name,Integer effortMinutes,LocalDate startsOn,boolean closed){}
     public record Rule(long memberId,long projectId,LocalDate date,String basis,int percent){}
     record Key(long member,LocalDate date,String basis){}
     public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute){}
@@ -137,9 +137,9 @@ public class CapacityService {
     }
     public List<Project> projects(){
         return db.query("""
-          SELECT p.id,p.name,c.effort_minutes,c.starts_on FROM projects p LEFT JOIN capacity_project c
+          SELECT p.id,p.name,c.effort_minutes,c.starts_on,p.status FROM projects p LEFT JOIN capacity_project c
           ON p.id=c.project_id ORDER BY p.name,p.id
-          """,(r,i)->new Project(r.getLong(1),r.getString(2),r.getObject(3,Integer.class),r.getObject(4,LocalDate.class)));
+          """,(r,i)->new Project(r.getLong(1),r.getString(2),r.getObject(3,Integer.class),r.getObject(4,LocalDate.class),"CLOSED".equals(r.getString(5))));
     }
     public List<Absence> absences(LocalDate start,LocalDate end){
         validateRange(start,end,366);
@@ -541,7 +541,7 @@ public class CapacityService {
         }
         var progress=new ArrayList<ProjectProgress>();
         for(var project:board.projects()){
-            if(project.effortMinutes()==null||project.effortMinutes()<=0)continue;
+            if(project.closed()||project.effortMinutes()==null||project.effortMinutes()<=0)continue;
             LocalDate from=countingStart(project.id(),project.startsOn()==null?today:project.startsOn());
             var full=forecast(project.id(),today,(from.isAfter(today)?from:today).plusDays(730));
             progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,full.past(),full.future(),full.remaining(),

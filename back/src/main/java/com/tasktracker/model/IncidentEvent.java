@@ -7,8 +7,8 @@ public class IncidentEvent {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @ManyToOne(fetch=FetchType.LAZY, optional=false) private Incident incident;
  @Column(nullable=false) private String type;
- @Enumerated(EnumType.STRING) private IncidentStatus fromStatus;
- @Enumerated(EnumType.STRING) private IncidentStatus toStatus;
+ private IncidentStatus fromStatus;
+ private IncidentStatus toStatus;
  @Column(nullable=false) private String actor;
  @Column(nullable=false, columnDefinition="TEXT") private String observation;
  @Column(columnDefinition="TEXT") private String evidenceUrl;

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,12 +63,12 @@ public class StatsService {
         long blockedAgeSum = 0;
         long blockedAgeMax = 0;
 
-        Map<TaskStatus, AgeBucket> cycleByStatus = new EnumMap<>(TaskStatus.class);
+        Map<TaskStatus, AgeBucket> cycleByStatus = new LinkedHashMap<>();
         Map<Long, MemberBucket> memberBuckets = new HashMap<>();
         memberRepository.findAll().forEach(member -> memberBuckets.put(member.getId(), new MemberBucket(member.getName())));
         Map<Long, ProjectBucket> projectBuckets = new HashMap<>();
-        Map<TaskPriority, Long> priorityBuckets = new EnumMap<>(TaskPriority.class);
-        for (TaskPriority priority : TaskPriority.values()) {
+        Map<TaskPriority, Long> priorityBuckets = new HashMap<>();
+        for (TaskPriority priority : List.of(TaskPriority.LOW, TaskPriority.MEDIUM, TaskPriority.HIGH, TaskPriority.CRITICAL)) {
             priorityBuckets.put(priority, 0L);
         }
 

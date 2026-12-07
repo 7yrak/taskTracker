@@ -28,7 +28,7 @@ import java.util.*;
 @Transactional
 public class TaskService {
 
-    private static final Set<ProjectStatus> INACTIVE_PROJECT_STATUSES = EnumSet.of(
+    private static final Set<ProjectStatus> INACTIVE_PROJECT_STATUSES = Set.of(
         ProjectStatus.ON_HOLD,
         ProjectStatus.COMPLETED,
         ProjectStatus.CLOSED
@@ -461,7 +461,8 @@ public class TaskService {
         if (childStatuses.stream().allMatch(s -> s == TaskStatus.TODO)) {
             return TaskStatus.TODO;
         }
-        return TaskStatus.TODO;
+        // Solo quedan estados propios mezclados con otros.
+        return childStatuses.stream().filter(TaskStatus::isCustom).findFirst().orElse(TaskStatus.TODO);
     }
 
     private TaskPriority computePriority(Task t) {
@@ -470,7 +471,7 @@ public class TaskService {
             return t.getPriority() != null ? t.getPriority() : TaskPriority.MEDIUM;
         return children.stream()
             .map(this::computePriority)
-            .max(Comparator.comparingInt(Enum::ordinal))
+            .max(Comparator.comparingInt(TaskPriority::rank))
             .orElse(TaskPriority.MEDIUM);
     }
 

@@ -6,12 +6,12 @@ import { API_BASE_URL } from '../../config/api.config';
 import { CatalogOption, CatalogService } from '../../services/catalog.service';
 import { REGIONS } from '../../shared/regions';
 
-interface Section { id: string; title: string; hint: string; open?: boolean; color?: boolean; letter?: boolean }
+interface Section { id: string; title: string; hint: string; color?: boolean; letter?: boolean }
 interface Holiday { date: string; region: string; label: string; manual: boolean }
 interface ProjectRow { id: number; name: string; hours: number | null; startsOn: string; saved: boolean }
-interface Setup { today: string; projects: { id: number; name: string; effortMinutes: number | null; startsOn: string | null }[] }
+interface Setup { today: string; projects: { id: number; name: string; effortMinutes: number | null; startsOn: string | null; closed: boolean }[] }
 
-const FIXED = 'Puedes cambiar el nombre, el orden y si se muestra. El sistema decide cosas según cada valor, por eso aquí no se agregan ni borran.';
+const FIXED = 'Puedes agregar valores. Los que trae el sistema se renombran, ordenan u ocultan, pero no se borran.';
 
 @Component({ selector: 'app-settings', imports: [FormsModule], templateUrl: './settings.component.html', styleUrl: './settings.component.scss' })
 export class SettingsComponent implements OnInit {
@@ -22,19 +22,19 @@ export class SettingsComponent implements OnInit {
 
   readonly sections: { group: string; items: Section[] }[] = [
     { group: 'Proyectos y tareas', items: [
-      { id: 'PROJECT_STATUS', title: 'Estados de proyecto', hint: FIXED, color: true },
-      { id: 'TASK_STATUS', title: 'Estados de tarea', hint: FIXED },
+      { id: 'PROJECT_STATUS', title: 'Estados de proyecto', hint: `${FIXED} Un estado nuevo cuenta como proyecto activo.`, color: true },
+      { id: 'TASK_STATUS', title: 'Estados de tarea', hint: `${FIXED} Un estado nuevo cuenta como tarea sin terminar.` },
       { id: 'PRIORITY', title: 'Prioridades', hint: `${FIXED} Se usan en tareas e incidentes.` },
     ] },
     { group: 'Incidentes y recordatorios', items: [
-      { id: 'INCIDENT_STATUS', title: 'Estados de incidente', hint: 'Son los pasos del flujo: puedes cambiar su nombre y orden.' },
+      { id: 'INCIDENT_STATUS', title: 'Estados de incidente', hint: `${FIXED} Un estado nuevo es una pausa fuera del flujo: desde él se retoma la etapa anterior.` },
       { id: 'ENVIRONMENT', title: 'Ambientes', hint: FIXED },
       { id: 'EVIDENCE_TYPE', title: 'Tipos de evidencia', hint: FIXED },
       { id: 'REMINDER_STATUS', title: 'Estados de recordatorio', hint: FIXED },
     ] },
     { group: 'Equipo y capacidad', items: [
-      { id: 'ROLE', title: 'Roles del equipo', hint: 'Al renombrar un rol, se actualiza en las personas que lo tienen.', open: true },
-      { id: 'ABSENCE_TYPE', title: 'Tipos de ausencia', hint: 'La letra y el color son los que se ven en la grilla de Capacidad.', open: true, color: true, letter: true },
+      { id: 'ROLE', title: 'Roles del equipo', hint: 'Al renombrar un rol, se actualiza en las personas que lo tienen.' },
+      { id: 'ABSENCE_TYPE', title: 'Tipos de ausencia', hint: 'La letra y el color son los que se ven en la grilla de Capacidad.', color: true, letter: true },
       { id: 'week', title: 'Jornada base', hint: 'Horas por día para quienes no tienen una jornada propia. Cambiarla recalcula las horas disponibles, también las pasadas.' },
       { id: 'holidays', title: 'Feriados excepcionales', hint: 'Los feriados de Chile se calculan solos. Aquí van solo los extraordinarios, como elecciones.' },
       { id: 'hours', title: 'Horas por proyecto', hint: 'Horas totales y fecha de inicio que usa Capacidad para el avance y el término estimado.' },
@@ -153,7 +153,7 @@ export class SettingsComponent implements OnInit {
       this.holidays = all.filter(h => h.manual);
     } else if (id === 'hours') {
       const setup = await firstValueFrom(this.http.get<Setup>(`${this.capacity}/setup`));
-      this.projects = setup.projects.map(p => ({
+      this.projects = setup.projects.filter(p => !p.closed).map(p => ({
         id: p.id, name: p.name, hours: p.effortMinutes === null ? null : p.effortMinutes / 60,
         startsOn: p.startsOn ?? setup.today, saved: p.effortMinutes !== null,
       }));
