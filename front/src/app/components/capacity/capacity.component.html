@@ -39,15 +39,16 @@
       </tbody></table></div>
       <h2>Avance de horas por proyecto</h2>
       @if(!o.projects.length){<p class="hint">Define las horas totales de un proyecto en la vista Proyecto para ver su avance aquí.</p>}
-      <div class="table-wrap"><table><thead><tr><th>Proyecto</th><th>Horas totales</th><th>Consumidas</th><th>Por consumir</th><th>Avance</th><th>Término estimado</th><th>Personas</th></tr></thead><tbody>
+      <p class="hint">Lo asignado hasta ayer cuenta como consumido y de hoy en adelante como planificado. Para corregir el pasado, desliza la grilla de «Equipo por día» hacia la izquierda.</p>
+      <div class="table-wrap"><table><thead><tr><th>Proyecto</th><th>Horas totales</th><th>Consumidas</th><th>Planificadas</th><th>Quedan sin asignar</th><th>Avance</th><th>Término estimado</th><th>Personas</th></tr></thead><tbody>
         @for(p of o.projects;track p.projectId){
           <tr>
             <th><i class="dot" [style.background]="colorOf(p.projectId)"></i>{{p.name}}</th>
-            <td>{{hours(p.effortMinutes)}}</td><td>{{hours(p.consumedMinutes)}}</td>
-            <td [class.over]="p.remainingMinutes>0">{{hours(p.effortMinutes-p.consumedMinutes)}}@if(p.remainingMinutes>0){<small>{{hours(p.remainingMinutes)}} sin personas asignadas</small>}</td>
-            <td><div class="bar" [attr.aria-label]="pct(p)+'%'"><span [style.width.%]="pct(p)" [style.background]="colorOf(p.projectId)"></span></div><small>{{pct(p)}}%</small></td>
+            <td>{{hours(p.effortMinutes)}}</td><td>{{hours(p.consumedMinutes)}}</td><td>{{hours(p.plannedMinutes)}}</td>
+            <td [class.over]="p.remainingMinutes>0||p.excessMinutes>0">{{hours(p.remainingMinutes)}}@if(p.excessMinutes>0){<small>Te pasaste por {{hours(p.excessMinutes)}}</small>}</td>
+            <td><div class="bar split" [attr.aria-label]="pct(p)+'% consumido, '+plannedPct(p)+'% planificado'"><span [style.width.%]="pct(p)" [style.background]="colorOf(p.projectId)"></span><span class="planned" [style.width.%]="plannedPct(p)" [style.background]="colorOf(p.projectId)"></span></div><small>{{pct(p)}}% consumido · {{plannedPct(p)}}% planificado</small></td>
             <td>{{p.finish?fmt(p.finish):'Sin fecha: falta asignar horas'}}</td>
-            <td>@for(c of p.contributions;track c.memberId){<div>{{c.name}} · {{hours(c.forecastMinutes)}}</div>}</td>
+            <td>@for(c of p.contributions;track c.memberId){<div>{{c.name}} · {{hours(c.pastMinutes)}} consumidas · {{hours(c.futureMinutes)}} planificadas</div>}</td>
           </tr>
         }
       </tbody></table></div>
@@ -86,22 +87,21 @@
         }
         @if(view==='annual'){<button (click)="choose('monthly')">Volver al mes</button>}
         @if(view==='daily'){
-          <button (click)="shiftGrid(-1)" aria-label="Retroceder">‹</button>
-          <label>Desde <input type="date" [(ngModel)]="goTo" (change)="jumpTo(goTo)"></label>
-          <button (click)="shiftGrid(1)" aria-label="Avanzar">›</button>
-          <button (click)="goTo=now();jumpTo(goTo)">Hoy</button>
-          <label>Ver <select [(ngModel)]="gridDays" (change)="reload()"><option [ngValue]="28">4 semanas</option><option [ngValue]="56">8 semanas</option><option [ngValue]="91">13 semanas</option><option [ngValue]="182">6 meses</option></select></label>
+          <button (click)="shiftGrid(-1)" title="Retroceder 4 semanas">‹ Antes</button>
+          <label>Ir a la fecha <input type="date" [(ngModel)]="goTo" (change)="jumpTo(goTo)"></label>
+          <button (click)="shiftGrid(1)" title="Avanzar 4 semanas">Después ›</button>
+          <button (click)="jumpTo(now())">Hoy</button>
         }
       </div>
     }
     @if(view==='daily'){
-      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto o marcarle vacaciones, licencia u otra ausencia. El color es el proyecto; si hay dos, la celda se divide según el porcentaje.</p>
+      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto o marcarle vacaciones, licencia u otra ausencia. El color es el proyecto; si hay dos, la celda se divide según el porcentaje. Desliza hacia los lados para ver y editar días pasados o futuros.</p>
       <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [style.--kind]="kindColor(t[0])" [style.--ink]="kindInk(t[0])">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
-      <div class="sheet" tabindex="0" aria-label="Asignación del equipo por día">
+      <div #gridBox class="sheet" (scrollend)="syncDate(gridBox)" tabindex="0" aria-label="Asignación del equipo por día">
         <table class="grid">
           <thead>
             <tr><th class="name" rowspan="2">Persona</th>@for(m of monthBands();track m.label){<th class="band" [attr.colspan]="m.span">{{m.label}}</th>}</tr>
-            <tr>@for(d of allDates();track d.date){<th class="day" [class.today]="d.date===now()" [class.sat]="dow(d.date)==='s'||dow(d.date)==='d'">{{dayNum(d.date)}}<small>{{dow(d.date)}}</small></th>}</tr>
+            <tr>@for(d of allDates();track d.date){<th class="day" [attr.data-date]="d.date" [class.today]="d.date===now()" [class.sat]="dow(d.date)==='s'||dow(d.date)==='d'">{{dayNum(d.date)}}<small>{{dow(d.date)}}</small></th>}</tr>
           </thead>
           <tbody>
             @for(p of b.people;track p.member.id){
@@ -143,7 +143,7 @@
       </div>
       @if(forecast();as f){
         <div class="tools"><label>Horas totales del proyecto <input type="number" min="0.01" step="0.25" [(ngModel)]="projectHours"></label><label>Inicio <input type="date" [(ngModel)]="projectStart"></label><button (click)="saveProject()" [disabled]="working()">Guardar horas del proyecto</button></div>
-        <div class="stats"><div>Asignadas esta semana <strong>{{hours(f.assignedInWeek)}}</strong></div><div>Por cubrir <strong>{{hours(f.remaining)}}</strong></div><div>Término estimado <strong>{{f.finish || 'Sin fecha'}}</strong></div></div>
+        <div class="stats"><div>Asignadas esta semana <strong>{{hours(f.assignedInWeek)}}</strong></div><div>Consumidas hasta ayer <strong>{{hours(f.past)}}</strong></div><div>Planificadas desde hoy <strong>{{hours(f.future)}}</strong></div><div>Por cubrir <strong>{{hours(f.remaining)}}</strong></div><div>Término estimado <strong>{{f.finish || 'Sin fecha'}}</strong></div></div>
         <h2>Personas asignadas esta semana</h2>
         <div class="table-wrap"><table><thead><tr><th>Persona</th>@for(d of allDates();track d.date){<th>{{label(d.date)}}</th>}<th>Aporte semanal</th></tr></thead><tbody>
           @for(p of b.people;track p.member.id){@if(forProject(p)){<tr><th>{{p.member.name}}</th>
@@ -155,7 +155,7 @@
     @if(!b.people.length){<p>No hay personas para mostrar. Agrégalas con «Agregar persona» en Equipo por día o Disponibilidad.</p>}
   }
   @if(drawer){
-    <section class="drawer" aria-label="Editar capacidad">
+    <section #panel class="drawer" aria-label="Editar capacidad">
       <div class="drawer-title"><h2>{{drawer!=='range'?'Jornada y feriados':mode==='project'?'Asignar a un proyecto':'Registrar ausencia'}}</h2><button (click)="drawer=null" aria-label="Cerrar">×</button></div>
       @if(error()){<p class="error" role="alert">{{error()}}</p>}
       @if(drawer==='range'&&person){
@@ -174,12 +174,13 @@
         }@else{
         <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
         <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
-        <label>Porcentaje de su jornada <input type="number" min="0" max="100" step="5" [(ngModel)]="rangePercent"> <small>0 quita este proyecto en el período</small></label>
+        <label>Porcentaje de su jornada <input type="number" min="0" max="100" step="5" [(ngModel)]="rangePercent"> @if(editingRange===null){<small>0 quita este proyecto en el período</small>}</label>
         @if(rangeDay();as rd){@if(rd.available){<p class="hint">Un día completo son {{hours(rd.available)}}; con {{rangePercent||0}}% serían {{hours(rd.available*(rangePercent||0)/100)}} por día laborable.</p>}}
-        <button class="primary" (click)="saveRange()" [disabled]="working()">Guardar asignación</button>
+        <button class="primary" (click)="saveRange()" [disabled]="working()">{{editingRange===null?'Guardar asignación':'Guardar cambios'}}</button>
+        @if(editingRange!==null){<button (click)="editingRange=null">Cancelar edición</button>}
         <h3>Asignaciones de {{person.name}}</h3>
         @for(r of personRanges;track r.id){
-          <p class="seg"><i class="dot" [style.background]="colorOf(r.projectId)"></i>{{projectName(r.projectId)}} · {{r.percent}}% · {{fmt(r.startsOn)}} → {{fmt(r.endsOn)}} <button (click)="removeRange(r.id)" [disabled]="working()">Quitar</button></p>
+          <p class="seg" [class.editing]="editingRange===r.id"><i class="dot" [style.background]="colorOf(r.projectId)"></i>{{projectName(r.projectId)}} · {{r.percent}}% · {{fmt(r.startsOn)}} → {{fmt(r.endsOn)}} <button (click)="editRange(r);panel.scrollTop=0" [disabled]="working()">Editar</button> <button (click)="removeRange(r.id)" [disabled]="working()">Quitar</button></p>
         }@empty{<p class="hint">Aún no tiene asignaciones por período.</p>}
         }
       }

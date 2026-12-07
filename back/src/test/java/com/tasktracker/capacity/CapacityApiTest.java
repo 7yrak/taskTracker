@@ -95,6 +95,47 @@ class CapacityApiTest extends AuthTestSupport {
         var f=service.forecast(p,from,d("2027-12-31"));
         assertEquals(0,f.remaining());assertNotNull(f.finish());
     }
+    @Test void editingAnAssignmentReplacesItAndKeepsTheOriginalWhenRejected() throws Exception {
+        long a=member("EditRod"),p=project("Edit Entel"),q=project("Edit Soporte");
+        LocalDate from=d("2027-05-03"),to=d("2027-05-14");
+        service.setRange(a,p,from,to,25);service.setRange(a,q,from,to,25);
+        long id=service.ranges(from,to).stream().filter(r->r.memberId()==a&&r.projectId()==p).findFirst().orElseThrow().id();
+        mvc.perform(put("/api/capacity/ranges/"+id).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"projectId\":"+p+",\"from\":\"2027-05-05\",\"to\":\"2027-05-07\",\"percent\":75}"))
+            .andExpect(status().isNoContent());
+        var edited=service.ranges(from,to).stream().filter(r->r.memberId()==a&&r.projectId()==p).toList();
+        assertEquals(1,edited.size()); // no leftovers of the previous period
+        assertEquals(d("2027-05-05"),edited.getFirst().startsOn());
+        assertEquals(d("2027-05-07"),edited.getFirst().endsOn());
+        assertEquals(75,edited.getFirst().percent());
+        var conflict=assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->service.updateRange(edited.getFirst().id(),p,from,to,80));
+        assertEquals(409,conflict.getStatusCode().value());
+        assertEquals(75,service.ranges(from,to).stream().filter(r->r.memberId()==a&&r.projectId()==p).findFirst().orElseThrow().percent());
+        var gone=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.updateRange(id,p,from,to,10));
+        assertEquals(404,gone.getStatusCode().value());
+    }
+    @Test void projectProgressSeparatesPastFromPlannedHoursAndFlagsOverAssignment(){
+        long a=member("ProgressNico"),p=project("Progress P");
+        LocalDate today=CapacityService.today(),monday=CapacityMath.monday(today);
+        LocalDate before=monday.minusWeeks(3),after=monday.plusWeeks(3);
+        service.setRange(a,p,before,after,100);
+        // La fecha de inicio es posterior a lo asignado: lo anterior igual cuenta.
+        service.setProject(p,new CapacityService.ProjectPlan(60,today));
+        var days=service.board(before,after,a).people().getFirst().days();
+        int past=days.stream().filter(x->x.date().isBefore(today)).mapToInt(x->x.assigned()).sum();
+        int future=days.stream().filter(x->!x.date().isBefore(today)).mapToInt(x->x.assigned()).sum();
+        var progress=service.overview().projects().stream().filter(x->x.projectId()==p).findFirst().orElseThrow();
+        assertTrue(past>0&&future>0);
+        assertEquals(past,progress.consumedMinutes());
+        assertEquals(future,progress.plannedMinutes());
+        assertEquals(0,progress.remainingMinutes());
+        assertEquals(past+future-60,progress.excessMinutes());
+        assertEquals(before,progress.startsOn());
+        var contribution=progress.contributions().getFirst();
+        assertEquals(past,contribution.pastMinutes());
+        assertEquals(future,contribution.futureMinutes());
+    }
     @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
         long a=member("OverviewNico"),b=member("OverviewFree"),c=member("OverviewNotListed"),p=project("Overview P");
         service.addToRoster(b);service.addToRoster(b);
@@ -111,7 +152,7 @@ class CapacityApiTest extends AuthTestSupport {
         assertTrue(o.people().stream().noneMatch(x->x.member().id()==c));
         assertTrue(o.others().stream().anyMatch(x->x.id()==c));
         var progress=o.projects().stream().filter(x->x.projectId()==p).findFirst().orElseThrow();
-        assertEquals(0,progress.consumedMinutes());assertEquals(3600,progress.plannedMinutes()+progress.remainingMinutes());
+        assertEquals(0,progress.consumedMinutes());assertEquals(3600,progress.plannedMinutes()+progress.remainingMinutes()-progress.excessMinutes());
     }
     @Test void onlyAddedPeopleAreListedAndRemovalIsBlockedWhileTheyHaveAssignments(){
         long a=member("RosterAna"),b=member("RosterBeto"),p=project("Roster P");

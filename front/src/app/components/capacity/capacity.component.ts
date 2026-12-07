@@ -1,6 +1,6 @@
 import { ABSENCE_TYPES } from '../../services/catalog.service';
 import { REGIONS } from '../../shared/regions';
-import { Component, ChangeDetectorRef, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectorRef, ElementRef, HostListener, Injector, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -14,11 +14,11 @@ interface Day {date:string;available:number;assigned:number;free:number;overload
 interface Person {member:Member;days:Day[]}
 interface Board {start:string;end:string;projects:Project[];people:Person[];calendarDocumented:boolean}
 interface Setup {people:Member[];projects:Project[];today:string}
-interface Forecast {project:Project;assignedInWeek:number;planned:number;remaining:number;finish:string|null;contributions:{memberId:number;weeklyMinutes:number;forecastMinutes:number;name:string}[]}
+interface Forecast {project:Project;assignedInWeek:number;planned:number;remaining:number;finish:string|null;past:number;future:number;contributions:{memberId:number;weeklyMinutes:number;forecastMinutes:number;name:string}[]}
 interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;endsOn:string;percent:number}
 interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
 interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[];todayStatus:string;backOn:string|null;upcoming:AbsenceRow[]}
-interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;finish:string|null;contributions:{memberId:number;name:string;forecastMinutes:number}[]}
+interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;excessMinutes:number;finish:string|null;contributions:{memberId:number;name:string;pastMinutes:number;futureMinutes:number}[]}
 interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[];others:Member[]}
 type View='project'|'monthly'|'daily'|'annual'|'availability'|'absences';
 interface AbsenceRow {id:number;memberId:number;startsOn:string;endsOn:string;kind:string;fromMinute:number;toMinute:number}
@@ -45,10 +45,18 @@ export class CapacityComponent {
         return bands;
     });
     readonly availabilityRows=computed(()=>[...(this.overview()?.people??[])].sort((a,b)=>(a.freeFrom??'9999').localeCompare(b.freeFrom??'9999')||a.member.name.localeCompare(b.member.name)));
-    year=0;month=1;memberFilter=0;project=0; week=''; goTo=''; gridStart=''; gridDays=56;
+    year=0;month=1;memberFilter=0;project=0; week=''; goTo=''; gridStart='';
+    /** La grilla carga 52 semanas alrededor de la fecha elegida: se desliza hacia el pasado y el futuro. */
+    readonly gridDays=364;
+    @ViewChild('gridBox') private gridBox?:ElementRef<HTMLElement>;
+    private readonly injector=inject(Injector);
+    private shownStart='';
+    private readonly titles=new WeakMap<Day,string>();
+    private readonly styles=new WeakMap<Day,Record<string,string>>();
+    private readonly weekdays=new Map<string,string>();
     newPerson=0;
     sel:{memberId:number;a:number;b:number}|null=null; dragging=false;
-    rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];
+    rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];editingRange:number|null=null;
     projectHours:number|null=null;projectStart='';
     drawer:'range'|'calendar'|null=null;
     person:Member|null=null;
@@ -66,7 +74,7 @@ export class CapacityComponent {
         try{
             const setup=await firstValueFrom(this.http.get<Setup>(this.api+'/setup'));
             this.now.set(setup.today);this.year=Number(setup.today.slice(0,4));this.month=Number(setup.today.slice(5,7));
-            this.week=this.mon(setup.today);this.goTo=setup.today;this.gridStart=this.mon(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
+            this.week=this.mon(setup.today);this.goTo=setup.today;this.gridStart=this.windowStart(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
             this.project=setup.projects[0]?.id??0;this.closureDate=setup.today;await this.reload();
         }catch(e){this.fail(e);}
     }
@@ -112,14 +120,39 @@ export class CapacityComponent {
             ]);
             if(n!==this.req)return;
             this.board.set(board);this.projects.set(board.projects);this.forecast.set(forecast);
+            if(this.view==='daily'&&this.shownStart!==from){this.shownStart=from;afterNextRender(()=>this.scrollGrid(),{injector:this.injector});}
             if(forecast){this.projectHours=forecast.project.effortMinutes===null?null:forecast.project.effortMinutes/60;this.projectStart=forecast.project.startsOn??this.week;}
         }catch(e){if(n===this.req)this.fail(e);}
         finally{if(n===this.req)this.loading.set(false);this.cdr.markForCheck();}
     }
-    choose(v:View){this.view=v;this.drawer=null;this.message.set('');void this.reload();}
-    changeYear(){this.gridStart=this.mon(this.year+'-01-01');void this.reload();}
-    jumpTo(d:string){if(!d)return;this.gridStart=this.mon(d);this.year=Number(d.slice(0,4));void this.reload();}
-    shiftGrid(dir:number){this.gridStart=this.add(this.gridStart,dir*Math.max(7,Math.round(this.gridDays/14)*7));this.goTo=this.gridStart;void this.reload();}
+    choose(v:View){this.view=v;this.shownStart='';this.drawer=null;this.message.set('');void this.reload();}
+    changeYear(){
+        this.goTo=this.now().startsWith(String(this.year))?this.now():this.year+'-01-01';
+        this.gridStart=this.windowStart(this.goTo);void this.reload();
+    }
+    windowStart(d:string){return this.mon(this.add(d,-182));}
+    jumpTo(d:string){
+        if(!d||d<'2000-01-01')return;
+        this.goTo=d;this.year=Number(d.slice(0,4));
+        // Lejos de los bordes de lo cargado basta con desplazarse; si no, se vuelve a centrar.
+        if(this.shownStart===this.gridStart&&d>=this.add(this.gridStart,28)&&d<=this.add(this.gridStart,this.gridDays-57)){this.scrollGrid();return;}
+        this.gridStart=this.windowStart(d);this.shownStart='';void this.reload();
+    }
+    /** Borde derecho de la columna de nombres, que queda fija sobre los días. */
+    private daysEdge(box:HTMLElement){return (box.querySelector<HTMLElement>('thead th.name')??box).getBoundingClientRect().right;}
+    private scrollGrid(){
+        const box=this.gridBox?.nativeElement;if(!box)return;
+        const day=box.querySelector<HTMLElement>('th[data-date="'+this.mon(this.goTo)+'"]');
+        if(day)box.scrollLeft+=day.getBoundingClientRect().left-this.daysEdge(box);
+    }
+    /** Tras deslizar, la fecha de arriba muestra el primer día visible. */
+    syncDate(box:HTMLElement){
+        const edge=this.daysEdge(box)+1;
+        const first=Array.from(box.querySelectorAll<HTMLElement>('th[data-date]')).find(th=>th.getBoundingClientRect().right>edge);
+        const date=first?.dataset['date'];
+        if(date&&date!==this.mon(this.goTo)){this.goTo=date;this.year=Number(date.slice(0,4));}
+    }
+    shiftGrid(dir:number){this.jumpTo(this.add(this.goTo,dir*28));}
     stepWeek(n:number){this.week=this.add(this.mon(this.week),n*7);void this.reload();}
     async act(action:()=>Promise<unknown>, message:string, reload=true){
         if(this.working())return;
@@ -134,6 +167,11 @@ export class CapacityComponent {
     colorOf(id:number){const ids=this.projects().map(p=>p.id).sort((a,b)=>a-b);const i=ids.indexOf(id);return palette[(i<0?0:i)%palette.length];}
     projectName(id:number){return this.projects().find(p=>p.id===id)?.name??'Proyecto';}
     cellStyle(d:Day){
+        let style=this.styles.get(d);
+        if(!style){style=this.buildStyle(d);this.styles.set(d,style);}
+        return style;
+    }
+    private buildStyle(d:Day):Record<string,string>{
         if(!d.available||!d.allocations.length)return {};
         const parts:string[]=[];let acc=0;
         for(const a of d.allocations){const next=Math.min(100,acc+a.percent);parts.push(this.colorOf(a.projectId)+' '+acc+'% '+next+'%');acc=next;}
@@ -141,6 +179,11 @@ export class CapacityComponent {
         return {background:'linear-gradient(to bottom,'+parts.join(',')+')'};
     }
     cellTitle(p:Person,d:Day){
+        let title=this.titles.get(d);
+        if(title===undefined){title=this.buildTitle(p,d);this.titles.set(d,title);}
+        return title;
+    }
+    private buildTitle(p:Person,d:Day){
         const lines=[p.member.name+' · '+this.label(d.date)];
         if(d.status)lines.push(d.status);
         for(const a of d.allocations)if(a.percent)lines.push(a.project+' '+a.percent+'% ('+this.hours(a.minutes)+')');
@@ -174,7 +217,7 @@ export class CapacityComponent {
     }
     availability(id:number){return this.overview()?.people.find(x=>x.member.id===id);}
     async openRange(m:Member,from:string,to:string){
-        this.person=m;this.drawer='range';this.mode='project';this.duration='FULL';this.error.set('');this.message.set('');
+        this.person=m;this.drawer='range';this.mode='project';this.editingRange=null;this.duration='FULL';this.error.set('');this.message.set('');
         this.rangeFrom=from;this.rangeTo=to;
         this.rangeProject=this.rangeProject||this.projects()[0]?.id||0;
         const day=this.board()?.people.find(p=>p.member.id===m.id)?.days.find(d=>d.date===from);
@@ -185,7 +228,7 @@ export class CapacityComponent {
     private async readRanges(){
         if(!this.person)return;
         try{
-            this.personRanges=await firstValueFrom(this.http.get<RangeRow[]>(this.api+'/people/'+this.person.id+'/ranges',{params:{from:this.add(this.gridStart||this.now(),-180),to:this.add(this.gridStart||this.now(),540)}}));
+            this.personRanges=await firstValueFrom(this.http.get<RangeRow[]>(this.api+'/people/'+this.person.id+'/ranges',{params:{from:this.add(this.rangeFrom||this.now(),-366),to:this.add(this.rangeFrom||this.now(),540)}}));
             this.cdr.markForCheck();
         }catch(e){this.fail(e);}
     }
@@ -193,33 +236,45 @@ export class CapacityComponent {
     saveRange(){
         if(!this.person)return;
         const pct=Number(this.rangePercent);
-        if(!this.rangeProject||!this.rangeFrom||!this.rangeTo||this.rangeTo<this.rangeFrom||!Number.isInteger(pct)||pct<0||pct>100){
-            this.error.set('Elige proyecto, un período válido y un porcentaje entero entre 0 y 100.');return;
+        const id=this.editingRange,min=id===null?0:1;
+        if(!this.rangeProject||!this.rangeFrom||!this.rangeTo||this.rangeTo<this.rangeFrom||!Number.isInteger(pct)||pct<min||pct>100){
+            this.error.set('Elige proyecto, un período válido y un porcentaje entero entre '+min+' y 100.');return;
         }
+        const url=id===null?this.api+'/people/'+this.person.id+'/ranges':this.api+'/ranges/'+id;
         return this.act(async()=>{
-            await firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/ranges',{projectId:this.rangeProject,from:this.rangeFrom,to:this.rangeTo,percent:pct}));
+            await firstValueFrom(this.http.put(url,{projectId:this.rangeProject,from:this.rangeFrom,to:this.rangeTo,percent:pct}));
+            this.editingRange=null;
             await this.readRanges();
-        },pct===0?'Asignación quitada en ese período.':'Asignación guardada.');
+        },id!==null?'Cambios guardados.':pct===0?'Asignación quitada en ese período.':'Asignación guardada.');
+    }
+    editRange(r:RangeRow){
+        this.editingRange=r.id;this.error.set('');this.message.set('');
+        this.rangeProject=r.projectId;this.rangeFrom=r.startsOn;this.rangeTo=r.endsOn;this.rangePercent=r.percent;
     }
     removeRange(id:number){
-        return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/ranges/'+id));await this.readRanges();},'Asignación eliminada.');
+        return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/ranges/'+id));if(this.editingRange===id)this.editingRange=null;await this.readRanges();},'Asignación eliminada.');
     }
     assignFromAvailability(a:Availability){
         const from=a.freeFrom??this.now();
-        this.gridStart=this.mon(from);this.view='daily';
+        this.goTo=from;this.gridStart=this.windowStart(from);this.shownStart='';this.view='daily';
         void this.reload().then(()=>this.openRange(a.member,from,this.add(from,13)));
     }
     o2(){return this.overview()?.horizonEnd??'';}
-    pct(a:Progress){return a.effortMinutes?Math.min(100,Math.round(a.consumedMinutes*100/a.effortMinutes)):0;}
+    pct(a:Progress,minutes=a.consumedMinutes){return a.effortMinutes?Math.min(100,Math.round(minutes*100/a.effortMinutes)):0;}
+    plannedPct(a:Progress){return Math.min(100-this.pct(a),this.pct(a,a.plannedMinutes));}
     fmt(s:string|null){return s?new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'—';}
     dayNum(s:string){return Number(s.slice(8,10));}
-    dow(s:string){return new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'narrow',timeZone:'UTC'});}
+    dow(s:string){
+        let name=this.weekdays.get(s);
+        if(!name){name=new Date(s+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'narrow',timeZone:'UTC'});this.weekdays.set(s,name);}
+        return name;
+    }
     openCalendar(p:Member){
         this.person=p; this.drawer='calendar';this.scheduleNumbers=p.minutes.map(x=>x/60);this.region=p.region;
-        this.closureDate=this.gridStart||this.now();this.closureRegion='CL';
+        this.closureDate=this.goTo||this.now();this.closureRegion='CL';
     }
     openAbsence(m:Member){
-        const from=this.now()>=this.gridStart?this.now():this.gridStart;
+        const from=this.goTo||this.now();
         void this.openRange(m,from,from).then(()=>{this.mode='absence';this.cdr.markForCheck();});
     }
     private async readAbsences(){

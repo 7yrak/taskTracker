@@ -50,6 +50,9 @@ public class CapacityController {
     @PutMapping("/people/{id}/ranges") public ResponseEntity<Void> setRange(@PathVariable long id,@RequestBody RangeEdit e){
         service.setRange(id,e.projectId(),e.from(),e.to(),e.percent());return ResponseEntity.noContent().build();
     }
+    @PutMapping("/ranges/{id}") public ResponseEntity<Void> updateRange(@PathVariable long id,@RequestBody RangeEdit e){
+        service.updateRange(id,e.projectId(),e.from(),e.to(),e.percent());return ResponseEntity.noContent().build();
+    }
     @DeleteMapping("/ranges/{id}") public ResponseEntity<Void> deleteRange(@PathVariable long id){service.deleteRange(id);return ResponseEntity.noContent().build();}
     @PostMapping("/roster/{memberId}") public ResponseEntity<Void> addPerson(@PathVariable long memberId){service.addToRoster(memberId);return ResponseEntity.noContent().build();}
     @DeleteMapping("/roster/{memberId}") public ResponseEntity<Void> removePerson(@PathVariable long memberId){service.removeFromRoster(memberId);return ResponseEntity.noContent().build();}

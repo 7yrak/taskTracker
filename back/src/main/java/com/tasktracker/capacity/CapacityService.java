@@ -58,11 +58,12 @@ public class CapacityService {
     public record Availability(Member member,LocalDate assignedUntil,LocalDate freeFrom,boolean freeBeyondHorizon,int freePercentToday,
                                int availableMinutes30,int freeMinutes30,List<Segment> segments,
                                String todayStatus,LocalDate backOn,List<Absence> upcoming){}
+    /** consumed: asignado hasta ayer; planned: de hoy en adelante; remaining: sin asignar; excess: asignado sobre las horas totales. */
     public record ProjectProgress(long projectId,String name,int effortMinutes,LocalDate startsOn,int consumedMinutes,int plannedMinutes,
-                                  int remainingMinutes,LocalDate finish,List<Contribution> contributions){}
+                                  int remainingMinutes,int excessMinutes,LocalDate finish,List<Contribution> contributions){}
     public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects,List<Member> others){}
-    public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,List<Contribution> contributions){}
-    public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes){}
+    public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,int past,int future,List<Contribution> contributions){}
+    public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes,int pastMinutes,int futureMinutes){}
     static LocalDate today(){return LocalDate.now(CHILE);}
     public List<Member> members(){
         int[] base=defaultWeek();
@@ -264,11 +265,12 @@ public class CapacityService {
     public Forecast forecast(long id,LocalDate week,LocalDate through){
         checkDate(week); checkDate(through);
         var conf=projects().stream().filter(x->x.id()==id).findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-        LocalDate from=conf.startsOn()==null?CapacityMath.monday(week):conf.startsOn();
+        LocalDate from=countingStart(id,conf.startsOn()==null?CapacityMath.monday(week):conf.startsOn());
         LocalDate first=CapacityMath.monday(week), last=first.plusDays(6);
         var bw=board(first,last,null);
         var names=new LinkedHashMap<Long,String>();
         var weekly=new HashMap<Long,Integer>(); var totals=new HashMap<Long,Integer>();
+        var past=new HashMap<Long,Integer>(); var future=new HashMap<Long,Integer>(); LocalDate today=today();
         for(var p:bw.people()){
             int value=0;
             for(var d:p.days())for(var x:d.allocations())if(x.projectId()==id)value+=x.minutes();
@@ -278,33 +280,54 @@ public class CapacityService {
         }
         int target=conf.effortMinutes()==null?0:conf.effortMinutes(), remaining=target;
         LocalDate finish=null;
-        if(target>0&&!through.isBefore(from)){
-            validateRange(from,through,366*3);
-            for(LocalDate cursor=from;!cursor.isAfter(through)&&remaining>0;){
+        // Después de la última asignación no queda nada que sumar.
+        LocalDate lastAssigned=lastAssigned(id);
+        if(lastAssigned!=null&&lastAssigned.isBefore(through))through=lastAssigned;
+        if(target>0&&lastAssigned!=null&&!through.isBefore(from)){
+            validateRange(from,through,366*8);
+            for(LocalDate cursor=from;!cursor.isAfter(through);){
                 LocalDate end=cursor.plusDays(365); if(end.isAfter(through))end=through;
                 var b=board(cursor,end,null);
-                for(int i=0;i<=ChronoUnit.DAYS.between(cursor,end)&&remaining>0;i++){
+                for(int i=0;i<=ChronoUnit.DAYS.between(cursor,end);i++){
                     var weights=new int[b.people().size()];
                     for(int j=0;j<weights.length;j++){
                         var person=b.people().get(j);
                         weights[j]=person.days().get(i).allocations().stream().filter(a->a.projectId()==id).mapToInt(Allocation::minutes).sum();
+                    }
+                    var bucket=cursor.plusDays(i).isBefore(today)?past:future;
+                    for(int j=0;j<weights.length;j++)if(weights[j]>0){
+                        var person=b.people().get(j).member();
+                        names.putIfAbsent(person.id(),person.name());
+                        bucket.merge(person.id(),weights[j],Integer::sum);
                     }
                     int sum=Arrays.stream(weights).sum();
                     int use=Math.min(remaining,sum);
                     var split=CapacityMath.proportional(use,weights);
                     for(int j=0;j<split.length;j++)if(split[j]>0){
                         var person=b.people().get(j).member();
-                        names.putIfAbsent(person.id(),person.name());
                         totals.merge(person.id(),split[j],Integer::sum);
                     }
                     remaining-=use;
-                    if(remaining==0)finish=cursor.plusDays(i);
+                    if(use>0&&remaining==0)finish=cursor.plusDays(i);
                 }
                 cursor=end.plusDays(1);
             }
         }
-        var contribution=names.entrySet().stream().map(e->new Contribution(e.getKey(),e.getValue(),weekly.getOrDefault(e.getKey(),0),totals.getOrDefault(e.getKey(),0))).toList();
-        return new Forecast(conf,weekly.values().stream().mapToInt(Integer::intValue).sum(),target-remaining,remaining,finish,contribution);
+        var contribution=names.entrySet().stream().map(e->new Contribution(e.getKey(),e.getValue(),weekly.getOrDefault(e.getKey(),0),totals.getOrDefault(e.getKey(),0),
+            past.getOrDefault(e.getKey(),0),future.getOrDefault(e.getKey(),0))).toList();
+        return new Forecast(conf,sum(weekly),target-remaining,remaining,finish,sum(past),sum(future),contribution);
+    }
+    private static int sum(Map<Long,Integer> minutes){return minutes.values().stream().mapToInt(Integer::intValue).sum();}
+    /** Lo asignado antes de la fecha de inicio del proyecto también cuenta. */
+    private LocalDate countingStart(long project,LocalDate configured){
+        var first=db.queryForList("SELECT starts_on FROM capacity_range WHERE project_id=? UNION ALL SELECT effective_date FROM capacity_rule WHERE project_id=? AND percentage>0 ORDER BY 1",LocalDate.class,project,project);
+        return !first.isEmpty()&&first.getFirst().isBefore(configured)?first.getFirst():configured;
+    }
+    private LocalDate lastAssigned(long project){
+        LocalDate range=db.queryForObject("SELECT max(ends_on) FROM capacity_range WHERE project_id=?",LocalDate.class,project);
+        LocalDate rule=db.queryForObject("SELECT max(effective_date) FROM capacity_rule WHERE project_id=? AND percentage>0",LocalDate.class,project);
+        LocalDate ruled=rule==null?null:rule.plusDays(6);
+        return range==null||ruled!=null&&ruled.isAfter(range)?ruled:range;
     }
     /** Assigns a percentage of one person's day to a project for a date range; percent 0 clears the project in that range. */
     @Transactional
@@ -322,6 +345,16 @@ public class CapacityService {
         var check=board(from,to,member);
         if(check.people().stream().flatMap(x->x.days().stream()).anyMatch(day->day.allocations().stream().mapToInt(Allocation::percent).sum()>100))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Esa persona quedaría con más de 100% en algún día de ese período.");
+    }
+    /** Replaces one assignment: its old period and project are released before applying the new values. */
+    @Transactional
+    public void updateRange(long id,long project,LocalDate from,LocalDate to,int percent){
+        if(percent<1||percent>100)bad("El porcentaje debe estar entre 1 y 100.");
+        var owner=db.queryForList("SELECT member_id FROM capacity_range WHERE id=?",Long.class,id);
+        if(owner.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa asignación ya no existe.");
+        lock("team_members",owner.getFirst());
+        deleteRange(id);
+        setRange(owner.getFirst(),project,from,to,percent);
     }
     @Transactional
     public void deleteRange(long id){db.update("DELETE FROM capacity_range WHERE id=?",id);}
@@ -384,10 +417,10 @@ public class CapacityService {
         var progress=new ArrayList<ProjectProgress>();
         for(var project:board.projects()){
             if(project.effortMinutes()==null||project.effortMinutes()<=0)continue;
-            LocalDate from=project.startsOn()==null?today:project.startsOn();
-            int consumed=from.isBefore(today)?forecast(project.id(),today,today.minusDays(1)).planned():0;
-            var full=forecast(project.id(),today,from.plusDays(1090));
-            progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,consumed,full.planned(),full.remaining(),full.finish(),full.contributions()));
+            LocalDate from=countingStart(project.id(),project.startsOn()==null?today:project.startsOn());
+            var full=forecast(project.id(),today,(from.isAfter(today)?from:today).plusDays(730));
+            progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,full.past(),full.future(),full.remaining(),
+                Math.max(0,full.past()+full.future()-project.effortMinutes()),full.finish(),full.contributions()));
         }
         var shownIds=board.people().stream().map(x->x.member().id()).collect(Collectors.toSet());
         var others=members().stream().filter(m->!shownIds.contains(m.id())).toList();
