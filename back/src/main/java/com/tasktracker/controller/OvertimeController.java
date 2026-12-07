@@ -22,6 +22,7 @@ public class OvertimeController {
  }
  @GetMapping public List<OvertimeDTO> all() { return service.all(); }
  @PostMapping @ResponseStatus(HttpStatus.CREATED) public OvertimeDTO create(@Valid @RequestBody OvertimeRequest r) { return service.save(null,r); }
+ @PutMapping("/status") public List<OvertimeDTO> status(@Valid @RequestBody OvertimeStatusRequest r) { return service.setSent(r.ids(), r.sentToManagement()); }
  @PutMapping("/{id}") public OvertimeDTO update(@PathVariable Long id,@Valid @RequestBody OvertimeRequest r) { return service.save(id,r); }
  @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { service.delete(id); }
 }

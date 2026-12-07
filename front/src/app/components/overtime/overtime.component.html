@@ -99,11 +99,34 @@
       <span>{{ p.person }}: {{ p.hours | number: '1.0-2' }} h</span>
     }
   </div>
+  @if (selection.length) {
+    <div class="selection-bar" role="group" aria-label="Acciones sobre los registros seleccionados">
+      <strong>{{ selection.length }} seleccionados · {{ selectionHours | number: '1.0-2' }} h</strong>
+      <button mat-flat-button (click)="setSent(true)" [disabled]="!canSet(true)">
+        <mat-icon>send</mat-icon> Marcar como Enviada
+      </button>
+      <button mat-stroked-button (click)="setSent(false)" [disabled]="!canSet(false)">
+        <mat-icon>undo</mat-icon> Volver a Pendiente
+      </button>
+      <button mat-stroked-button (click)="clearSelection()" [disabled]="busy">Quitar selección</button>
+    </div>
+  }
   @if (loading) {
     <p role="status">Cargando…</p>
   } @else {
     <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de horas extras">
       <table mat-table [dataSource]="filtered" class="overtime-table">
+        <ng-container matColumnDef="select"
+          ><th mat-header-cell *matHeaderCellDef>
+            <input type="checkbox" [checked]="allSelected"
+              [indeterminate]="!!selection.length && !allSelected" (change)="toggleAll()"
+              [disabled]="!filtered.length" aria-label="Seleccionar todos los registros filtrados" />
+          </th>
+          <td mat-cell *matCellDef="let e">
+            <input type="checkbox" [checked]="isSelected(e)" (change)="toggle(e)"
+              [attr.aria-label]="'Seleccionar registro de ' + e.person" />
+          </td></ng-container
+        >
         <ng-container matColumnDef="date"
           ><th mat-header-cell *matHeaderCellDef>Fecha</th>
           <td mat-cell *matCellDef="let e">

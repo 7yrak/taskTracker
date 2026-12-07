@@ -72,6 +72,11 @@ class HierarchyAndOvertimeApiTest extends com.tasktracker.security.AuthTestSuppo
    .andExpect(status().isOk()).andExpect(jsonPath("$.sentToManagement").value(false));
   for(String bad:List.of(request.replace("1.5","0"),request.replace("1.5","25"),request.replace("Certificación"," "),request.replace("Rodrigo"," ")))
    mvc.perform(post("/api/overtime").contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());
+  String bulk="{\"ids\":["+id+"],\"sentToManagement\":true}";
+  mvc.perform(put("/api/overtime/status").contentType(MediaType.APPLICATION_JSON).content(bulk))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[0].sentToManagement").value(true));
+  mvc.perform(put("/api/overtime/status").contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[],\"sentToManagement\":true}")).andExpect(status().isBadRequest());
+  mvc.perform(put("/api/overtime/status").contentType(MediaType.APPLICATION_JSON).content(bulk.replace("["+id+"]","["+id+",999999]").replace("true","false"))).andExpect(status().isNotFound());
   mvc.perform(delete("/api/overtime/"+id)).andExpect(status().isNoContent());
  }
 }
