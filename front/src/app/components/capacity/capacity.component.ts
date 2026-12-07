@@ -59,6 +59,8 @@ export class CapacityComponent {
     newPerson=0;
     sel:{memberId:number;a:number;b:number}|null=null; dragging=false;
     rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];editingRange:number|null=null;
+    /** Días marcados en el calendario, sobre los que actúan los botones de quitar. */
+    selFrom='';selTo='';
     projectHours:number|null=null;projectStart='';
     drawer:'range'|'calendar'|null=null;
     person:Member|null=null;
@@ -234,7 +236,7 @@ export class CapacityComponent {
     }
     availability(id:number){return this.overview()?.people.find(x=>x.member.id===id);}
     async openRange(m:Member,from:string,to:string){
-        this.person=m;this.drawer='range';this.mode='project';this.editingRange=null;this.duration='FULL';this.error.set('');this.message.set('');
+        this.person=m;this.drawer='range';this.mode='project';this.editingRange=null;this.selFrom=from;this.selTo=to;this.duration='FULL';this.error.set('');this.message.set('');
         this.rangeFrom=from;this.rangeTo=to;
         this.rangeProject=this.rangeProject||this.projects()[0]?.id||0;
         const day=this.board()?.people.find(p=>p.member.id===m.id)?.days.find(d=>d.date===from);
@@ -264,6 +266,37 @@ export class CapacityComponent {
             await this.readRanges();
         },id!==null?'Cambios guardados.':pct===0?'Asignación quitada en ese período.':'Asignación guardada.');
     }
+    private selectedDays(){
+        const days=this.board()?.people.find(p=>p.member.id===this.person?.id)?.days??[];
+        return days.filter(d=>d.date>=this.selFrom&&d.date<=this.selTo&&(d.available>0||d.absences.length>0));
+    }
+    /** Proyectos asignados en los días marcados, con sus porcentajes. */
+    selectedProjects(){
+        const found=new Map<number,Set<number>>();
+        for(const d of this.selectedDays())for(const a of d.allocations){
+            if(!found.has(a.projectId))found.set(a.projectId,new Set());
+            found.get(a.projectId)!.add(a.percent);
+        }
+        return [...found].map(([id,percents])=>({id,percents:[...percents].map(p=>p+'%').join(' / ')}));
+    }
+    selectedAbsences(){return this.personAbsences().filter(a=>a.startsOn<=this.selTo&&a.endsOn>=this.selFrom);}
+    removeDays(projectId?:number){
+        let params=new HttpParams().set('from',this.selFrom).set('to',this.selTo);
+        if(projectId)params=params.set('projectId',projectId);
+        const what=projectId?this.projectName(projectId):'todos los proyectos';
+        return this.act(async()=>{
+            await firstValueFrom(this.http.delete(this.api+'/people/'+this.person!.id+'/days',{params}));
+            this.editingRange=null;await this.readRanges();
+        },'Se quitó '+what+' '+this.selectionName()+'.');
+    }
+    removeAbsenceDays(a:AbsenceRow){
+        const params=new HttpParams().set('from',this.selFrom).set('to',this.selTo);
+        return this.act(async()=>{
+            await firstValueFrom(this.http.delete(this.api+'/absences/'+a.id+'/days',{params}));
+            await this.readAbsences();
+        },'Se quitó '+this.kindName(a.kind)+' '+this.selectionName()+'.');
+    }
+    selectionName(){return this.selFrom===this.selTo?'del '+this.fmt(this.selFrom):'entre el '+this.fmt(this.selFrom)+' y el '+this.fmt(this.selTo);}
     editRange(r:RangeRow){
         this.editingRange=r.id;this.error.set('');this.message.set('');
         this.rangeProject=r.projectId;this.rangeFrom=r.startsOn;this.rangeTo=r.endsOn;this.rangePercent=r.percent;

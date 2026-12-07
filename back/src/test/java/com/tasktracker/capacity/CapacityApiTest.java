@@ -144,6 +144,26 @@ class CapacityApiTest extends AuthTestSupport {
         assertEquals(409,conflict.getStatusCode().value());
         assertEquals("OverNico quedaría en 125% el 06-03-2028 (Over Entel 75% + Over Soporte 50%). El máximo es 100%.",conflict.getReason());
     }
+    @Test void removingDaysFromTheCalendarSplitsAssignmentsAndAbsences() throws Exception {
+        long a=member("DaysIsa"),p=project("Days Entel"),q=project("Days Soporte");
+        LocalDate monday=d("2027-08-02"),friday=d("2027-08-13");
+        service.setRange(a,p,monday,friday,75);service.setRange(a,q,monday,friday,25);
+        mvc.perform(delete("/api/capacity/people/"+a+"/days?from=2027-08-04&to=2027-08-04&projectId="+p).with(owner()).with(csrf())).andExpect(status().isNoContent());
+        var parts=service.ranges(monday,friday).stream().filter(r->r.memberId()==a&&r.projectId()==p).toList();
+        assertEquals(List.of(d("2027-08-02")+"/"+d("2027-08-03"),d("2027-08-05")+"/"+friday),parts.stream().map(r->r.startsOn()+"/"+r.endsOn()).toList());
+        var day=service.board(d("2027-08-04"),d("2027-08-04"),a).people().getFirst().days().getFirst();
+        assertEquals(List.of(q),day.allocations().stream().map(x->x.projectId()).toList());
+        // Sin proyecto se quitan todos; el sobrante de fin de semana no queda guardado.
+        service.removeDays(a,null,d("2027-08-09"),friday);
+        service.setRange(a,p,d("2027-08-16"),d("2027-08-22"),50);
+        service.removeDays(a,p,d("2027-08-16"),d("2027-08-20"));
+        assertTrue(service.ranges(monday,d("2027-08-31")).stream().filter(r->r.memberId()==a).allMatch(r->!r.endsOn().isAfter(d("2027-08-08"))));
+        service.addAbsence(new CapacityService.Absence(0,a,monday,d("2027-08-06"),"VACACIONES",0,1440));
+        long id=service.absences(monday,friday).stream().filter(x->x.memberId()==a).findFirst().orElseThrow().id();
+        mvc.perform(delete("/api/capacity/absences/"+id+"/days?from=2027-08-04&to=2027-08-04").with(owner()).with(csrf())).andExpect(status().isNoContent());
+        var leave=service.absences(monday,friday).stream().filter(x->x.memberId()==a).map(x->x.startsOn()+"/"+x.endsOn()+" "+x.kind()).sorted().toList();
+        assertEquals(List.of("2027-08-02/2027-08-03 VACACIONES","2027-08-05/2027-08-06 VACACIONES"),leave);
+    }
     @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
         long a=member("OverviewNico"),b=member("OverviewFree"),c=member("OverviewNotListed"),p=project("Overview P");
         service.addToRoster(b);service.addToRoster(b);

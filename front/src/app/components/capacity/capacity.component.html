@@ -95,7 +95,7 @@
       </div>
     }
     @if(view==='daily'){
-      <p class="hint">Arrastra sobre los días de una persona para asignarla a un proyecto o marcarle vacaciones, licencia u otra ausencia. El color es el proyecto; si hay dos, la celda se divide según el porcentaje. Desliza hacia los lados para ver y editar días pasados o futuros.</p>
+      <p class="hint">Haz clic en un día o arrastra sobre varios para asignar un proyecto, registrar una ausencia o quitar lo que hay en esos días. El color es el proyecto; si hay dos, la celda se divide según el porcentaje. Desliza hacia los lados para ver y editar días pasados o futuros.</p>
       <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [style.--kind]="kindColor(t[0])" [style.--ink]="kindInk(t[0])">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
       <div #gridBox class="sheet" (scrollend)="syncDate(gridBox)" tabindex="0" aria-label="Asignación del equipo por día">
         <table class="grid">
@@ -160,6 +160,20 @@
       @if(error()){<p class="error" role="alert">{{error()}}</p>}
       @if(drawer==='range'&&person){
         <h3>{{person.name}}</h3>
+        @let projectsThere=selectedProjects();
+        @let absencesThere=selectedAbsences();
+        @if(projectsThere.length||absencesThere.length){
+          <div class="selection">
+            <strong>{{selFrom===selTo?'El '+fmt(selFrom)+' tiene':'Del '+fmt(selFrom)+' al '+fmt(selTo)+' tiene'}}</strong>
+            @for(x of projectsThere;track x.id){
+              <p class="seg"><i class="dot" [style.background]="colorOf(x.id)"></i>{{projectName(x.id)}} · {{x.percents}} <button (click)="removeDays(x.id)" [disabled]="working()">{{selFrom===selTo?'Quitar este día':'Quitar estos días'}}</button></p>
+            }
+            @if(projectsThere.length>1){<p><button (click)="removeDays()" [disabled]="working()">Quitar todos los proyectos {{selFrom===selTo?'de este día':'de estos días'}}</button></p>}
+            @for(a of absencesThere;track a.id){
+              <p class="seg"><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span>{{kindName(a.kind)}} <button (click)="removeAbsenceDays(a)" [disabled]="working()">{{selFrom===selTo?'Quitar este día':'Quitar estos días'}}</button></p>
+            }
+          </div>
+        }
         <div class="tools"><button [class.selected]="mode==='project'" (click)="mode='project'">Proyecto</button><button [class.selected]="mode==='absence'" (click)="mode='absence'">Vacaciones / ausencia</button></div>
         @if(mode==='absence'){
         <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>

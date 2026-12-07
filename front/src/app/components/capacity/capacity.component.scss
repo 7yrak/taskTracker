@@ -62,3 +62,4 @@ table.grid th.name button{margin-top:4px;padding:2px 6px;font-size:.72rem}
 .seg.editing{outline:2px solid #194ab3;border-radius:7px;padding:2px 4px}.drawer .seg button{flex:none}.drawer .seg button:first-of-type{margin-left:auto}
 .bar.split{display:flex;min-width:160px}.bar.split span{display:block;height:100%}.bar span.planned{opacity:.45}
 .share{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:700;line-height:1;letter-spacing:-.02em;pointer-events:none}.share.partial{margin-top:-6px}
+.selection{border:1px solid var(--border);border-radius:9px;padding:10px;margin:0 0 12px;background:var(--bg-surface)}.selection p{margin:8px 0 0}
