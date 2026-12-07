@@ -40,7 +40,7 @@ public class ProductionIncidentService {
     public record Result(int created, int updated, int closed) {}
     /** memberId enlaza a una persona de Equipo; assignee deja un texto libre (vacío = sin responsable). */
     public record Edit(String status, Integer priority, String assignee, String comment, Long memberId) {}
-    private record Member(long id, String name) {}
+    private record Member(long id, String name, boolean active) {}
 
     private static final Set<String> DONE = Set.of("restored", "closed");
     // El nombre sale de Equipo cuando hay enlace, para que un cambio de nombre se refleje aquí.
@@ -102,7 +102,8 @@ public class ProductionIncidentService {
         String assignee = c.assignee();
         Long assigneeId = s.assigneeId();
         if (edit.memberId() != null) {
-            Member member = members().stream().filter(m -> m.id() == edit.memberId()).findFirst()
+            Member member = members().stream()
+                .filter(m -> m.id() == edit.memberId() && (m.active() || Long.valueOf(m.id()).equals(s.assigneeId()))).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esa persona no está en Equipo."));
             assignee = clean(member.name(), 160);
             assigneeId = member.id();
@@ -120,7 +121,7 @@ public class ProductionIncidentService {
     }
 
     private List<Member> members() {
-        return db.query("SELECT id,name FROM team_members", (r, i) -> new Member(r.getLong(1), r.getString(2)));
+        return db.query("SELECT id,name,active FROM team_members", (r, i) -> new Member(r.getLong(1), r.getString(2), r.getBoolean(3)));
     }
 
     private static Set<String> words(String name) {
@@ -198,7 +199,7 @@ public class ProductionIncidentService {
     @Transactional
     public Result apply(Apply request) {
         Map<String, Stored> current = stored();
-        List<Member> members = members();
+        List<Member> members = members().stream().filter(Member::active).toList();
         int created = 0, updated = 0, closed = 0;
         for (Choice choice : request.items() == null ? List.<Choice>of() : request.items()) {
             Row f = choice.row();

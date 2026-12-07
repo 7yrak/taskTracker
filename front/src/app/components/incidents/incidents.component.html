@@ -158,7 +158,7 @@
                   (change)="setResponsible(i.row, $any($event.target).value)">
                   <option value="" [selected]="!i.row.assignee">— Sin responsable</option>
                   @if (i.row.assignee && !i.assigneeId) { <option value="text" selected>{{ i.row.assignee }} (planilla)</option> }
-                  @for (m of members(); track m.id) { <option [value]="m.id" [selected]="m.id === i.assigneeId">{{ m.name }}</option> }
+                  @for (m of members(); track m.id) { @if (m.active || m.id === i.assigneeId) { <option [value]="m.id" [selected]="m.id === i.assigneeId">{{ m.name }}</option> } }
                 </select>
               </td>
               <td class="date">{{ i.row.openedAt | date: 'dd-MM-yy HH:mm' }}</td>

@@ -4,21 +4,9 @@
     <span class="spacer"></span>
     
     <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 240px; margin-right: 16px;">
-      <mat-label>Filtrar por estado</mat-label>
-      <mat-select [ngModel]="selectedStatusFilter()" (ngModelChange)="selectedStatusFilter.set($event)">
-        
-        <mat-select-trigger>
-          @if (selectedStatusFilter() === 'ALL') {
-            Todos los proyectos
-          } @else {
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <mat-icon [style.color]="$any(statusColors)[selectedStatusFilter()]" style="font-size: 14px; width: 14px; height: 14px;">circle</mat-icon>
-              <span>{{ $any(statusLabels)[selectedStatusFilter()] }}</span>
-            </div>
-          }
-        </mat-select-trigger>
-
-        <mat-option value="ALL">Todos los proyectos</mat-option>
+      <mat-label>Estados</mat-label>
+      <mat-select multiple [ngModel]="selectedStatuses()" (ngModelChange)="selectStatuses($event)">
+        <mat-select-trigger>{{ filterSummary }}</mat-select-trigger>
         @for (status of getStatuses(); track status) {
           <mat-option [value]="status">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -113,9 +101,14 @@
     } @empty {
       <div class="empty-state">
         <mat-icon>folder_open</mat-icon>
-        <h3>No hay proyectos</h3>
-        <p>Crea tu primer proyecto para empezar a organizar tus tareas.</p>
-        <button mat-flat-button color="primary" (click)="openCreate()">Crear proyecto</button>
+        @if (projects().length) {
+          <h3>Ningún proyecto con estos estados</h3>
+          <p>Marca más estados en el filtro para verlos.</p>
+        } @else {
+          <h3>No hay proyectos</h3>
+          <p>Crea tu primer proyecto para empezar a organizar tus tareas.</p>
+          <button mat-flat-button color="primary" (click)="openCreate()">Crear proyecto</button>
+        }
       </div>
     }
   </div>

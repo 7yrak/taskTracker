@@ -173,7 +173,7 @@ export class OvertimeComponent implements OnInit {
   private get personNames() {
     const names = new Map<string, string>();
     // Prefer the official team name, then retain historical people.
-    for (const name of [...this.members.map((m) => m.name), ...this.entries.map((e) => e.person)]) {
+    for (const name of [...this.members.filter((m) => m.active !== false).map((m) => m.name), ...this.entries.map((e) => e.person)]) {
       const key = this.personKey(name);
       if (key && !names.has(key)) names.set(key, this.cleanPerson(name));
     }

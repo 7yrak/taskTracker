@@ -58,7 +58,7 @@
       <mat-label>Asignado a</mat-label>
       <mat-select [ngModel]="filterAssignee()" (ngModelChange)="filterAssignee.set($event); applyFilter()" multiple>
         @for (m of members(); track m.id) {
-          <mat-option [value]="m.id">{{ m.name }}</mat-option>
+          <mat-option [value]="m.id">{{ m.name }}{{ m.active ? '' : ' (de baja)' }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
@@ -89,6 +89,7 @@
       (change)="selectVisibleTasks($event.checked)" [disabled]="!selectableTasks().length">Seleccionar visibles</mat-checkbox>
     <span>{{ selectedTaskIds().size }} seleccionadas <small>· máximo 500 · los grupos se calculan desde sus subtareas</small></span>
     <button mat-flat-button (click)="openBulkEdit()" [disabled]="!selectedTaskIds().size || selectedTaskIds().size > 500"><mat-icon>edit_note</mat-icon>Editar selección</button>
+    <button mat-stroked-button class="bulk-delete" (click)="confirmBulkDelete()" [disabled]="!selectedTaskIds().size || selectedTaskIds().size > 500"><mat-icon>delete</mat-icon> Eliminar selección</button>
     @if (selectedTaskIds().size) { <button mat-button (click)="selectVisibleTasks(false)">Limpiar selección</button> }
   </div>
   <!-- Tabla árbol -->
@@ -220,7 +221,9 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="inline-cell-field">
                 <mat-select formControlName="assigneeIds" multiple aria-label="Asignado a">
                   @for (m of members(); track m.id) {
-                    <mat-option [value]="m.id">{{ m.name }}</mat-option>
+                    @if (m.active || node.assigneeIds?.includes(m.id)) {
+                      <mat-option [value]="m.id">{{ m.name }}</mat-option>
+                    }
                   }
                 </mat-select>
               </mat-form-field>

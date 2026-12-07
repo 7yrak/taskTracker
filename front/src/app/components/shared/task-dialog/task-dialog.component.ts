@@ -106,7 +106,7 @@ export interface TaskDialogData {
           <mat-form-field appearance="outline" class="assignee-field" subscriptSizing="dynamic">
             <mat-label>Asignado a *</mat-label>
             <mat-select formControlName="assigneeIds" multiple>
-              @for (m of data.members; track m.id) {
+              @for (m of assignable; track m.id) {
                 <mat-option [value]="m.id">{{ m.name }}</mat-option>
               }
             </mat-select>
@@ -327,6 +327,8 @@ export class TaskDialogComponent implements OnInit, OnDestroy {
   readonly statusLabels: Record<string, string> = STATUS_LABELS;
   readonly priorityLabels: Record<string, string> = PRIORITY_LABELS;
   data: TaskDialogData = inject(MAT_DIALOG_DATA);
+  /** Personas activas, más quienes ya estaban en la tarea aunque estén de baja. */
+  readonly assignable = this.data.members.filter(m => m.active || !!this.data.task?.assigneeIds?.includes(m.id));
   private ref = inject(MatDialogRef<TaskDialogComponent>);
   private fb = inject(FormBuilder);
   private sub = new Subscription();

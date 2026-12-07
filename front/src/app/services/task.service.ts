@@ -82,6 +82,10 @@ export class TaskService {
     return this.http.delete<void>(this.base);
   }
 
+  bulkDelete(ids: number[]): Observable<{ deleted: number }> {
+    return this.http.post<{ deleted: number }>(`${this.base}/bulk-delete`, ids);
+  }
+
   previewImport(file: File): Observable<ImportRow[]> {
     const form = new FormData();
     form.append('file', file);

@@ -72,7 +72,7 @@ public class TaskBulkLoadService {
             sheet.createFreezePane(0, 1);
 
             var lists = book.createSheet("Listas");
-            var people = members.findAll().stream().map(TeamMember::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            var people = members.findAll().stream().filter(TeamMember::isActive).map(TeamMember::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
             dropdown(book, sheet, lists, 0, "Proyectos",
                 openProjects().stream().map(Project::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList(), 0);
             dropdown(book, sheet, lists, 1, "Personas", people, 3, 4, 5);
@@ -167,7 +167,7 @@ public class TaskBulkLoadService {
         var projectsByName = new HashMap<String, Project>();
         openProjects().forEach(p -> projectsByName.put(key(p.getName()), p));
         var people = new HashMap<String, List<TeamMember>>();
-        members.findAll().forEach(m -> people.computeIfAbsent(key(m.getName()), k -> new ArrayList<>()).add(m));
+        members.findAll().stream().filter(TeamMember::isActive).forEach(m -> people.computeIfAbsent(key(m.getName()), k -> new ArrayList<>()).add(m));
         var statuses = byLabel("TASK_STATUS");
         var priorities = byLabel("PRIORITY");
 

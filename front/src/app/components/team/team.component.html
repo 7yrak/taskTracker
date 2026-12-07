@@ -35,11 +35,17 @@
         <span class="summary-label">Mostrados</span>
       </div>
       <div class="summary-card">
-        <span class="summary-value">{{ members().length }}</span>
+        <span class="summary-value">{{ activeCount() }}</span>
         <span class="summary-label">Total equipo</span>
       </div>
     </div>
   </div>
+
+  @if (inactiveCount() > 0) {
+    <mat-slide-toggle [checked]="showInactive()" (change)="toggleInactive($event.checked)">
+      Ver dados de baja ({{ inactiveCount() }})
+    </mat-slide-toggle>
+  }
 
   @if (sortedMembers().length > 0) {
     <div class="table-shell">
@@ -57,7 +63,7 @@
             <div class="member-cell">
               <div class="avatar">{{ getInitials(member.name) }}</div>
               <div class="member-meta">
-                <div class="member-name">{{ member.name }}</div>
+                <div class="member-name">{{ member.name }}@if (!member.active) {<span class="inactive-badge">De baja</span>}</div>
                 <div class="member-email">{{ member.email }}</div>
               </div>
             </div>
@@ -118,7 +124,16 @@
               <button mat-icon-button color="primary" matTooltip="Editar" (click)="openEdit(member)">
                 <mat-icon>edit</mat-icon>
               </button>
-              <button mat-icon-button color="warn" matTooltip="Eliminar" (click)="confirmDelete(member)">
+              @if (member.active) {
+                <button mat-icon-button matTooltip="Dar de baja" aria-label="Dar de baja" (click)="offboard(member)">
+                  <mat-icon>person_off</mat-icon>
+                </button>
+              } @else {
+                <button mat-icon-button color="primary" matTooltip="Reactivar" aria-label="Reactivar" (click)="reactivate(member)">
+                  <mat-icon>person_add_alt</mat-icon>
+                </button>
+              }
+              <button mat-icon-button color="warn" matTooltip="Eliminar" aria-label="Eliminar" (click)="confirmDelete(member)">
                 <mat-icon>delete</mat-icon>
               </button>
             </div>

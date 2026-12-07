@@ -35,6 +35,11 @@ public class TeamMember {
 
     private String role;
 
+    /** Falso cuando la persona fue dada de baja: conserva su historial pero ya no se le asigna nada. */
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private boolean active = true;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

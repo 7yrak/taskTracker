@@ -57,7 +57,7 @@
   @if(view==='absences'){
     <p class="hint">Registra vacaciones, licencias, días administrativos y permisos. Descuentan horas disponibles y se ven en la grilla.</p>
     <div class="tools absence-form">
-      <label>Persona <select [(ngModel)]="absencePerson"><option [ngValue]="0">Elegir…</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+      <label>Persona <select [(ngModel)]="absencePerson"><option [ngValue]="0">Elegir…</option>@for(m of people();track m.id){@if(m.active||m.id===absencePerson){<option [ngValue]="m.id">{{m.name}}</option>}}</select></label>
       <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
       <label>Desde <input type="date" [(ngModel)]="absenceStart" (change)="absenceEnd=absenceStart"></label>
       <label>Hasta <input type="date" [(ngModel)]="absenceEnd"></label>
@@ -82,7 +82,7 @@
     @if(!b.calendarDocumented){<p class="notice">Año sin calendario nacional completo verificado. Revisa los feriados móviles y agrega los que falten antes de comprometer fechas.</p>}
       <div class="tools">
         @if(view!=='daily'){<label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="changeYear()"></label>}
-        <label>Persona <select [(ngModel)]="memberFilter" (change)="reload()"><option [ngValue]="0">Todo el equipo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+        <label>Persona <select [(ngModel)]="memberFilter" (change)="reload()"><option [ngValue]="0">Todo el equipo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}{{m.active?'':' (de baja)'}}</option>}</select></label>
         @if(view==='monthly'){
           <label>Mes <select [(ngModel)]="month" (change)="reload()">@for(n of longMonths;track n;let i=$index){<option [ngValue]="i+1">{{n}}</option>}</select></label>
           <button (click)="choose('annual')">Ver año</button>
