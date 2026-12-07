@@ -6,6 +6,9 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api.config';
+import { ReportPdf } from '../../shared/report-pdf';
+import { PdfMonth, calendarPdf } from './capacity-pdf';
+import { ProjectViewComponent } from './project-view.component';
 
 interface Member {id:number;name:string;minutes:number[];region:string}
 interface Project {id:number;name:string;effortMinutes:number|null;startsOn:string|null}
@@ -14,7 +17,6 @@ interface Day {date:string;available:number;assigned:number;free:number;overload
 interface Person {member:Member;days:Day[]}
 interface Board {start:string;end:string;projects:Project[];people:Person[];calendarDocumented:boolean}
 interface Setup {people:Member[];projects:Project[];today:string}
-interface Forecast {project:Project;assignedInWeek:number;planned:number;remaining:number;finish:string|null;past:number;future:number;contributions:{memberId:number;weeklyMinutes:number;forecastMinutes:number;name:string}[]}
 interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;endsOn:string;percent:number}
 interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
 interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[];todayStatus:string;backOn:string|null;upcoming:AbsenceRow[]}
@@ -27,7 +29,7 @@ const palette=['#2f6fed','#e8590c','#2b9348','#9c36b5','#d6336c','#0c8599','#c9a
 const months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const longMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
-@Component({selector:'app-capacity', imports:[CommonModule,FormsModule], templateUrl:'./capacity.component.html',styleUrl:'./capacity.component.scss'})
+@Component({selector:'app-capacity', imports:[CommonModule,FormsModule,ProjectViewComponent], templateUrl:'./capacity.component.html',styleUrl:'./capacity.component.scss'})
 export class CapacityComponent {
     private readonly http=inject(HttpClient);
     private readonly cdr=inject(ChangeDetectorRef);
@@ -36,7 +38,8 @@ export class CapacityComponent {
     view:View='daily'; readonly now=signal(''); readonly loading=signal(false);
     readonly message=signal(''); readonly error=signal(''); readonly working=signal(false);
     readonly people=signal<Member[]>([]); readonly projects=signal<Project[]>([]);
-    readonly board=signal<Board|null>(null); readonly forecast=signal<Forecast|null>(null);
+    readonly board=signal<Board|null>(null);
+    @ViewChild(ProjectViewComponent) private projectView?:ProjectViewComponent;
     readonly months=months; readonly longMonths=longMonths;
     readonly overview=signal<Overview|null>(null);
     readonly allDates=computed(()=>this.board()?.people[0]?.days??[]);
@@ -46,7 +49,7 @@ export class CapacityComponent {
         return bands;
     });
     readonly availabilityRows=computed(()=>[...(this.overview()?.people??[])].sort((a,b)=>(a.freeFrom??'9999').localeCompare(b.freeFrom??'9999')||a.member.name.localeCompare(b.member.name)));
-    year=0;month=1;memberFilter=0;project=0; week=''; goTo=''; gridStart='';
+    year=0;month=1;memberFilter=0;project=0; goTo=''; gridStart='';
     /** La grilla carga 52 semanas alrededor de la fecha elegida: se desliza hacia el pasado y el futuro. */
     readonly gridDays=364;
     @ViewChild('gridBox') private gridBox?:ElementRef<HTMLElement>;
@@ -61,7 +64,6 @@ export class CapacityComponent {
     rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];editingRange:number|null=null;
     /** Días marcados en el calendario, sobre los que actúan los botones de quitar. */
     selFrom='';selTo='';
-    projectHours:number|null=null;projectStart='';
     drawer:'range'|'calendar'|null=null;
     person:Member|null=null;
     scheduleNumbers:number[]=[]; region='CL';
@@ -78,7 +80,7 @@ export class CapacityComponent {
         try{
             const setup=await firstValueFrom(this.http.get<Setup>(this.api+'/setup'));
             this.now.set(setup.today);this.year=Number(setup.today.slice(0,4));this.month=Number(setup.today.slice(5,7));
-            this.week=this.mon(setup.today);this.goTo=setup.today;this.gridStart=this.windowStart(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
+            this.goTo=setup.today;this.gridStart=this.windowStart(setup.today);this.people.set(setup.people);this.projects.set(setup.projects);
             this.project=setup.projects[0]?.id??0;this.closureDate=setup.today;await this.reload();
         }catch(e){this.fail(e);}
     }
@@ -95,7 +97,6 @@ export class CapacityComponent {
     hours(m:number){return new Intl.NumberFormat('es-CL',{maximumFractionDigits:2}).format(m/60)+' h';}
     range(){
         const yy=this.year||Number(this.now().slice(0,4))||2027;
-        if(this.view==='project')return [this.mon(this.week),this.add(this.mon(this.week),6)];
         if(this.view==='daily')return [this.gridStart,this.add(this.gridStart,this.gridDays-1)];
         if(this.view==='monthly'){
             const s=yy+'-'+String(this.month).padStart(2,'0')+'-01';const d=new Date(Date.UTC(yy,this.month,0,12));
@@ -106,6 +107,7 @@ export class CapacityComponent {
     async reload(){
         if(!this.now())return;
         const n=++this.req;this.loading.set(true);this.error.set('');
+        if(this.view==='project'){this.loading.set(false);return;} // esa vista carga lo suyo
         try{
             if(this.view==='availability'||this.view==='daily'){
                 const o=await firstValueFrom(this.http.get<Overview>(this.api+'/overview'));
@@ -116,16 +118,11 @@ export class CapacityComponent {
             if(this.view==='absences'){this.absenceStart=this.absenceStart||this.now();this.absenceEnd=this.absenceEnd||this.absenceStart;this.holidayList=await firstValueFrom(this.http.get<typeof this.holidayList>(this.api+'/holidays',{params:{year:this.year}}));await this.readAbsences();return;}
             const [from,to]=this.range();
             let params=new HttpParams().set('from',from).set('to',to);
-            if(this.memberFilter&&this.view!=='project')params=params.set('memberId',this.memberFilter);
-            const [board, forecast]=await Promise.all([
-                firstValueFrom(this.http.get<Board>(this.api+'/board',{params})),
-                this.view==='project'&&this.project?firstValueFrom(this.http.get<Forecast>(this.api+'/project/'+this.project,{
-                    params:{week:this.week,through:(Number(this.week.slice(0,4))+1)+'-12-31'}})):Promise.resolve(null)
-            ]);
+            if(this.memberFilter)params=params.set('memberId',this.memberFilter);
+            const board=await firstValueFrom(this.http.get<Board>(this.api+'/board',{params}));
             if(n!==this.req)return;
-            this.board.set(board);this.projects.set(board.projects);this.forecast.set(forecast);
+            this.board.set(board);this.projects.set(board.projects);
             if(this.view==='daily'&&this.shownStart!==from){this.shownStart=from;afterNextRender(()=>this.scrollGrid(),{injector:this.injector});}
-            if(forecast){this.projectHours=forecast.project.effortMinutes===null?null:forecast.project.effortMinutes/60;this.projectStart=forecast.project.startsOn??this.week;}
         }catch(e){if(n===this.req)this.fail(e);}
         finally{if(n===this.req)this.loading.set(false);this.cdr.markForCheck();}
     }
@@ -157,17 +154,14 @@ export class CapacityComponent {
         if(date&&date!==this.mon(this.goTo)){this.goTo=date;this.year=Number(date.slice(0,4));}
     }
     shiftGrid(dir:number){this.jumpTo(this.add(this.goTo,dir*28));}
-    stepWeek(n:number){this.week=this.add(this.mon(this.week),n*7);void this.reload();}
     async act(action:()=>Promise<unknown>, message:string, reload=true){
         if(this.working())return;
         this.working.set(true);this.error.set('');this.message.set('');
         try{await action();if(message)this.message.set(message);if(reload)await this.reload();}
         catch(e){this.fail(e);}finally{this.working.set(false);this.cdr.markForCheck();}
     }
-    saveProject(){
-        if(!this.projectHours||!this.projectStart){this.error.set('Ingresa las horas del proyecto y su fecha de inicio.');return;}
-        return this.act(()=>firstValueFrom(this.http.put(this.api+'/project/'+this.project,{effortMinutes:Math.round(this.projectHours!*60),startsOn:this.projectStart})),'Horas totales del proyecto guardadas.');
-    }
+    /** Abre la grilla en la fecha elegida (desde la vista Proyecto). */
+    showInCalendar(date:string){this.goTo=date;this.year=Number(date.slice(0,4));this.gridStart=this.windowStart(date);this.choose('daily');}
     colorOf(id:number){const ids=this.projects().map(p=>p.id).sort((a,b)=>a-b);const i=ids.indexOf(id);return palette[(i<0?0:i)%palette.length];}
     projectName(id:number){return this.projects().find(p=>p.id===id)?.name??'Proyecto';}
     cellStyle(d:Day){
@@ -387,19 +381,110 @@ export class CapacityComponent {
         }
         return {...t,projects:[...projects]};
     }
-    weeklyMinutes(f:Forecast,id:number){return f.contributions.find(c=>c.memberId===id)?.weeklyMinutes??0;}
-    forProject(p:Person){return p.days.some(d=>d.allocations.some(a=>a.projectId===this.project));}
-    planFor(d:Day){return d.allocations.find(a=>a.projectId===this.project);}
     monthlyAt(m:number){this.month=m;this.choose('monthly');}
+    canExport(){
+        if(this.loading())return false;
+        if(this.view==='project')return !!this.project;
+        return this.view==='availability'?!!this.overview():this.view==='absences'?true:!!this.board();
+    }
     async export(){
-        if(!this.year||this.view==='absences'||this.view==='project'&&!this.project)return;
+        if(!this.year||!this.canExport())return;
         let params=new HttpParams().set('year',this.year).set('month',this.month);
-        if(this.view==='project')params=params.set('week',this.week).set('projectId',this.project);
-        if(this.memberFilter&&this.view!=='project')params=params.set('memberId',this.memberFilter);
+        if(this.view==='project')params=params.set('projectId',this.project);
+        else if(this.memberFilter)params=params.set('memberId',this.memberFilter);
         try{
             const blob=await firstValueFrom(this.http.get(this.api+'/excel/'+this.view,{params,responseType:'blob'}));
             const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;
-            a.download='tasktracker-capacidad-'+this.view+'-'+this.year+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            a.download=this.fileName()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
         }catch(e){this.fail(e);}
+    }
+    private fileName(){
+        const suffix=this.view==='project'?this.projectName(this.project).normalize('NFD').replace(/[^a-zA-Z0-9]+/g,'-').toLowerCase()
+            :this.view==='monthly'?this.year+'-'+String(this.month).padStart(2,'0'):this.view==='daily'||this.view==='availability'?this.now():String(this.year);
+        return 'tasktracker-capacidad-'+{daily:'calendario',availability:'disponibilidad',absences:'ausencias',project:'proyecto',monthly:'mensual',annual:'anual'}[this.view]+'-'+suffix;
+    }
+    exportPdf(){
+        if(!this.canExport())return;
+        const doc=this.buildPdf();
+        if(doc)doc.save(this.fileName()+'.pdf');
+        else this.error.set('No hay datos para el PDF.');
+    }
+    private buildPdf(){
+        if(this.view==='daily')return this.dailyPdf();
+        if(this.view==='availability'){
+            const o=this.overview()!;
+            const r=new ReportPdf('Capacidad · Disponibilidad','Al '+this.fmt(o.today));
+            r.table('Personas',['Persona','Asignado hasta','Libre desde','Asignaciones','Libre próx. 30 días'],this.availabilityRows().map(a=>[
+                a.member.name,a.assignedUntil?this.fmt(a.assignedUntil):'Sin asignaciones',
+                a.freeBeyondHorizon?'Después de '+this.fmt(o.horizonEnd):a.freeFrom===o.today?'Ya está libre':this.fmt(a.freeFrom),
+                a.segments.map(s=>s.project+' '+s.percent+'% · '+this.fmt(s.startsOn)+' a '+this.fmt(s.endsOn)).join('\n'),
+                this.hours(a.freeMinutes30)]));
+            r.table('Avance de horas por proyecto',['Proyecto','Totales','Consumidas','Planificadas','Sin asignar','Término estimado'],o.projects.map(p=>[
+                p.name,this.hours(p.effortMinutes),this.hours(p.consumedMinutes),this.hours(p.plannedMinutes),this.hours(p.remainingMinutes),p.finish?this.fmt(p.finish):'Sin fecha']));
+            return r.finish();
+        }
+        if(this.view==='absences'){
+            const r=new ReportPdf('Capacidad · Vacaciones y ausencias','Año '+this.year);
+            r.table('Ausencias',['Persona','Tipo','Desde','Hasta','Duración'],this.absences.map(a=>[this.memberName(a.memberId),this.kindName(a.kind),this.fmt(a.startsOn),this.fmt(a.endsOn),this.spanName(a)]));
+            r.table('Feriados',['Fecha','Feriado'],this.holidayList.map(h=>[this.fmt(h.date),h.label]));
+            return r.finish();
+        }
+        if(this.view==='project'){
+            const d=this.projectView?.detail();if(!d)return null;
+            const r=new ReportPdf('Proyecto · '+d.project.name,this.projectView!.status(d).text,[
+                {label:'Horas totales',value:d.project.effortMinutes?this.hours(d.project.effortMinutes):'—'},
+                {label:'Consumidas hasta ayer',value:this.hours(d.past)},
+                {label:'Planificadas desde hoy',value:this.hours(d.future)},
+                {label:'Sin asignar',value:d.project.effortMinutes?this.hours(d.remaining):'—'}]);
+            r.table('Equipo',['Persona','Hoy','Consumidas','Planificadas','Total'],d.members.map(m=>[m.name,m.percentToday?m.percentToday+'%':'—',this.hours(m.pastMinutes),this.hours(m.futureMinutes),this.hours(m.pastMinutes+m.futureMinutes)]));
+            r.table('Horas por mes',['Mes',...d.members.map(m=>m.name),'Total'],d.months.map(x=>[this.projectView!.monthName(x.month),...d.members.map(m=>x.byMember[m.memberId]?this.hours(x.byMember[m.memberId]):'—'),this.hours(x.pastMinutes+x.futureMinutes)]));
+            r.table('Períodos asignados',['Persona','Desde','Hasta','%','Horas'],d.periods.map(p=>[p.name,this.fmt(p.startsOn),this.fmt(p.endsOn),p.percent+'%',this.hours(p.minutes)]));
+            return r.finish();
+        }
+        const board=this.board()!;
+        if(this.view==='monthly'){
+            const r=new ReportPdf('Capacidad · Mensual',longMonths[this.month-1]+' '+this.year);
+            r.table('Equipo',['Persona','Disponible','Asignado','Libre','Sobrecarga','Proyectos','Ausencias'],board.people.map(p=>{const t=this.totals(p.days);
+                return [p.member.name,this.hours(t.available),this.hours(t.assigned),this.hours(t.free),this.hours(t.overload),t.projects.map(v=>v[0]+' · '+this.hours(v[1])).join('\n'),
+                    this.awayTotals(p).map(x=>this.kindName(x.kind)+' · '+x.days+' d').join('\n')];}));
+            return r.finish();
+        }
+        const r=new ReportPdf('Capacidad · Ocupación anual',String(this.year));
+        r.table('Porcentaje de las horas disponibles que está asignado',['Persona',...months],board.people.map(p=>[p.member.name,...months.map((_,i)=>{
+            const t=this.totals(p.days,i+1);return t.available?Math.round(t.assigned*100/t.available)+'%':'—';})]));
+        return r.finish();
+    }
+    /** El mes que se está viendo y los dos siguientes. */
+    private dailyPdf(){
+        const board=this.board()!;
+        const pages:PdfMonth[]=[];const legend=new Map<string,string>();
+        let [y,m]=[Number(this.goTo.slice(0,4)),Number(this.goTo.slice(5,7))];
+        for(let i=0;i<3;i++,m++){
+            if(m>12){m=1;y++;}
+            const prefix=y+'-'+String(m).padStart(2,'0');
+            const dates=this.allDates().filter(d=>d.date.startsWith(prefix));
+            if(!dates.length)continue;
+            const rows:PdfMonth['rows']=[];
+            for(const person of board.people){
+                const days=person.days.filter(d=>d.date.startsWith(prefix));
+                const lines=[...new Set(days.flatMap(d=>d.allocations.map(a=>a.projectId)))];
+                if(days.some(d=>d.absences.length))lines.push(-1);
+                if(!lines.length)lines.push(0);
+                lines.forEach((line,n)=>rows.push({person:n?'':person.member.name,
+                    project:line===-1?'Ausencias':line===0?'Sin asignaciones':this.projectName(line),
+                    cells:days.map(d=>{
+                        if(this.isHoliday(d)){legend.set('F · Feriado','#a5b4fc');return {text:'F',fill:'#a5b4fc'};}
+                        if(line===-1&&d.absences.length){const k=d.absences[0];legend.set(this.kindCode(k)+' · '+this.kindName(k),this.kindColor(k));return {text:this.kindCode(k),fill:this.kindColor(k)};}
+                        if(!d.available&&!d.absences.length)return {text:'',fill:'#e2e8f0'};
+                        const a=d.available?d.allocations.find(x=>x.projectId===line):undefined;
+                        if(!a)return {text:''};
+                        legend.set(a.project,this.colorOf(line));return {text:String(a.percent),fill:this.colorOf(line)};
+                    })}));
+            }
+            pages.push({title:longMonths[m-1]+' '+y,days:dates.map(d=>String(this.dayNum(d.date))),rows});
+        }
+        if(!pages.length||!board.people.length)return null;
+        legend.set('Sin jornada','#e2e8f0');
+        return calendarPdf(pages,[...legend].map(([label,fill])=>({label,fill})));
     }
 }

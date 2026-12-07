@@ -1,5 +1,5 @@
 <main class="capacity">
-  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><button (click)="export()" [disabled]="loading() || !board() || view==='availability' || view==='absences'">Descargar Excel</button></header>
+  <header><div><p class="kicker">TaskTracker</p><h1>Capacidad</h1></div><div class="downloads"><button (click)="export()" [disabled]="!canExport()">Descargar Excel</button><button (click)="exportPdf()" [disabled]="!canExport()">Descargar PDF</button></div></header>
   <nav aria-label="Vistas de capacidad">
     <button (click)="choose('daily')" [class.selected]="view==='daily'">Equipo por día</button>
     <button (click)="choose('availability')" [class.selected]="view==='availability'">Disponibilidad</button>
@@ -75,9 +75,11 @@
     <p class="hint">Se cargan solos. Solo los excepcionales (por ejemplo, elecciones) se agregan a mano en Configuración.</p>
     <div class="holidays">@for(h of holidayList;track h.date+h.region){<span><i class="tag" data-kind="FERIADO">F</i>{{fmt(h.date)}} · {{h.label}}@if(h.manual){ (agregado)}</span>}</div>
   }
-  @if(view!=='availability'&&view!=='absences'?board():null;as b){
+  @if(view==='project'){
+    <app-project-view [projects]="projects()" [people]="people()" [(projectId)]="project" [color]="colorOf(project)" (openCalendar)="showInCalendar($event)" />
+  }
+  @if(view!=='availability'&&view!=='absences'&&view!=='project'?board():null;as b){
     @if(!b.calendarDocumented){<p class="notice">Año sin calendario nacional completo verificado. Revisa los feriados móviles y agrega los que falten antes de comprometer fechas.</p>}
-    @if(view!=='project'&&view!=='availability'){
       <div class="tools">
         @if(view!=='daily'){<label>Año <input type="number" min="2020" max="2099" [(ngModel)]="year" (change)="changeYear()"></label>}
         <label>Persona <select [(ngModel)]="memberFilter" (change)="reload()"><option [ngValue]="0">Todo el equipo</option>@for(m of people();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
@@ -93,7 +95,6 @@
           <button (click)="jumpTo(now())">Hoy</button>
         }
       </div>
-    }
     @if(view==='daily'){
       <p class="hint">Haz clic en un día o arrastra sobre varios para asignar un proyecto, registrar una ausencia o quitar lo que hay en esos días. El color es el proyecto; si hay dos, la celda se divide según el porcentaje. Desliza hacia los lados para ver y editar días pasados o futuros.</p>
       <div class="legend">@for(pr of b.projects;track pr.id){<span><i class="dot" [style.background]="colorOf(pr.id)"></i>{{pr.name}}</span>}@for(t of types;track t[0]){<span><i class="tag" [style.--kind]="kindColor(t[0])" [style.--ink]="kindInk(t[0])">{{kindCode(t[0])}}</i>{{t[1]}}</span>}<span><i class="tag" data-kind="FERIADO">F</i>Feriado</span><span><i class="dot off"></i>No laborable</span><span><i class="dot over"></i>Sobrecarga</span></div>
@@ -136,21 +137,6 @@
       <div class="table-wrap"><table class="annual"><thead><tr><th class="person">Persona</th>@for(n of months;track n;let i=$index){<th><button (click)="monthlyAt(i+1)">{{n}}</button></th>}</tr></thead><tbody>
         @for(p of b.people;track p.member.id){<tr><th class="person">{{p.member.name}}</th>@for(n of months;track n;let i=$index){@let t=totals(p.days,i+1);<td [class.over]="t.overload"><small>{{hours(t.assigned)}} / {{hours(t.available)}}</small><div>{{hours(t.free)}} libres</div>@if(t.overload){<div>Exceso {{hours(t.overload)}}</div>}@for(x of awayTotals(p,i+1);track x.kind){<div [title]="kindName(x.kind)"><span class="tag" [style.--kind]="kindColor(x.kind)" [style.--ink]="kindInk(x.kind)">{{kindCode(x.kind)}}</span>{{x.days}} d</div>}</td>}</tr>}
       </tbody></table></div>
-    }
-    @if(view==='project'){
-      <div class="tools"><label>Proyecto <select [(ngModel)]="project" (change)="reload()"><option [ngValue]="0">Seleccionar</option>@for(pr of projects();track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
-        <button (click)="stepWeek(-1)" aria-label="Semana anterior">‹</button><label>Semana <input type="date" [(ngModel)]="week" (change)="reload()"></label><button (click)="stepWeek(1)" aria-label="Semana siguiente">›</button>
-      </div>
-      @if(forecast();as f){
-        <div class="tools"><label>Horas totales del proyecto <input type="number" min="0.01" step="0.25" [(ngModel)]="projectHours"></label><label>Inicio <input type="date" [(ngModel)]="projectStart"></label><button (click)="saveProject()" [disabled]="working()">Guardar horas del proyecto</button></div>
-        <div class="stats"><div>Asignadas esta semana <strong>{{hours(f.assignedInWeek)}}</strong></div><div>Consumidas hasta ayer <strong>{{hours(f.past)}}</strong></div><div>Planificadas desde hoy <strong>{{hours(f.future)}}</strong></div><div>Por cubrir <strong>{{hours(f.remaining)}}</strong></div><div>Término estimado <strong>{{f.finish || 'Sin fecha'}}</strong></div></div>
-        <h2>Personas asignadas esta semana</h2>
-        <div class="table-wrap"><table><thead><tr><th>Persona</th>@for(d of allDates();track d.date){<th>{{label(d.date)}}</th>}<th>Aporte semanal</th></tr></thead><tbody>
-          @for(p of b.people;track p.member.id){@if(forProject(p)){<tr><th>{{p.member.name}}</th>
-          @for(d of p.days;track d.date){@let a=planFor(d);<td>{{hours(a?.minutes??0)}}@if(a){<small>{{a.percent}}%</small>}@if(d.status){<small>{{d.status}}</small>}</td>}
-          <td>{{hours(weeklyMinutes(f,p.member.id))}}</td></tr>}}
-        </tbody></table></div>
-      }
     }
     @if(!b.people.length){<p>No hay personas para mostrar. Agrégalas con «Agregar persona» en Equipo por día o Disponibilidad.</p>}
   }
