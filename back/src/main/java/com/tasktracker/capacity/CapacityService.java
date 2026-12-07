@@ -35,7 +35,7 @@ public class CapacityService {
                                int availableMinutes30,int freeMinutes30,List<Segment> segments){}
     public record ProjectProgress(long projectId,String name,int effortMinutes,LocalDate startsOn,int consumedMinutes,int plannedMinutes,
                                   int remainingMinutes,LocalDate finish,List<Contribution> contributions){}
-    public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects){}
+    public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects,List<Member> others){}
     public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,List<Contribution> contributions){}
     public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes){}
     static LocalDate today(){return LocalDate.now(CHILE);}
@@ -76,12 +76,16 @@ public class CapacityService {
     @Transactional(readOnly=true)
     public Board board(LocalDate start,LocalDate end,Long onlyMember){
         validateRange(start,end,366);
-        var people=members();
-        if(onlyMember!=null)people=people.stream().filter(m->m.id()==onlyMember).toList();
+        var everyone=members();
         var projs=projects();
         var names=projs.stream().collect(Collectors.toMap(Project::id,Project::name));
         var grouped=rules(CapacityMath.monday(start),end).stream().collect(Collectors.groupingBy(r->new Key(r.memberId(),r.date(),r.basis())));
         var rangesByPerson=ranges(start,end).stream().collect(Collectors.groupingBy(RangeItem::memberId));
+        // Only people added to the planner appear, plus anyone who already has assignments in this window.
+        var shown=new HashSet<Long>();
+        if(onlyMember!=null)shown.add(onlyMember);
+        else{shown.addAll(roster());shown.addAll(rangesByPerson.keySet());grouped.keySet().forEach(k->shown.add(k.member()));}
+        var people=everyone.stream().filter(m->shown.contains(m.id())).toList();
         var byPerson=absences(start,end).stream().collect(Collectors.groupingBy(Absence::memberId));
         var holiday=db.query("SELECT closed_on,region,label FROM capacity_close WHERE closed_on BETWEEN ? AND ?",
               (r,i)->new Closing(r.getObject(1,LocalDate.class),r.getString(2),r.getString(3)),start,end)
@@ -115,6 +119,22 @@ public class CapacityService {
             rows.add(new Person(member,days));
         }
         return new Board(start,end,projs,rows,dates.stream().map(LocalDate::getYear).distinct().allMatch(ChileHolidays::documented));
+    }
+    public List<Long> roster(){return db.queryForList("SELECT member_id FROM capacity_roster",Long.class);}
+    @Transactional
+    public void addToRoster(long member){
+        lock("team_members",member);
+        if(db.queryForObject("SELECT count(*) FROM capacity_roster WHERE member_id=?",Integer.class,member)==0)
+            db.update("INSERT INTO capacity_roster(member_id) VALUES(?)",member);
+    }
+    /** Removing is blocked while the person still has assignments from today on, so nothing silently drops out of a project's hours. */
+    @Transactional
+    public void removeFromRoster(long member){
+        lock("team_members",member);
+        var until=db.queryForList("SELECT max(ends_on) FROM capacity_range WHERE member_id=? AND ends_on>=?",LocalDate.class,member,today());
+        if(!until.isEmpty()&&until.getFirst()!=null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Todavía tiene asignaciones hasta el "+until.getFirst()+". Quita o acorta sus asignaciones antes de sacar a esa persona del planificador.");
+        db.update("DELETE FROM capacity_roster WHERE member_id=?",member);
     }
     @Transactional
     public void setProject(long project,ProjectPlan p){
@@ -317,7 +337,9 @@ public class CapacityService {
             var full=forecast(project.id(),today,from.plusDays(1090));
             progress.add(new ProjectProgress(project.id(),project.name(),project.effortMinutes(),from,consumed,full.planned(),full.remaining(),full.finish(),full.contributions()));
         }
-        return new Overview(today,end,people,progress);
+        var shownIds=board.people().stream().map(x->x.member().id()).collect(Collectors.toSet());
+        var others=members().stream().filter(m->!shownIds.contains(m.id())).toList();
+        return new Overview(today,end,people,progress,others);
     }
     private void lock(String table,long id){
         if(!Set.of("projects","team_members").contains(table))throw new IllegalArgumentException();

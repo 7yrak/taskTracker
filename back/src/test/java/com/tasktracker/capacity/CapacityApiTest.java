@@ -33,7 +33,7 @@ class CapacityApiTest extends AuthTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ProjectRepository projects;
     @Autowired TeamMemberRepository team;
-    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql")).execute(source);}
+    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql")).execute(source);}
     long member(String name){return team.save(TeamMember.builder().name(name).email(name.toLowerCase()+"@example.test").build()).getId();}
     long project(String name){return projects.save(Project.builder().name(name).build()).getId();}
     LocalDate d(String s){return LocalDate.parse(s);}
@@ -96,7 +96,8 @@ class CapacityApiTest extends AuthTestSupport {
         assertEquals(0,f.remaining());assertNotNull(f.finish());
     }
     @Test void overviewShowsUntilWhenEachPersonIsAssignedAndWhenTheyAreFree(){
-        long a=member("OverviewNico"),b=member("OverviewFree"),p=project("Overview P");
+        long a=member("OverviewNico"),b=member("OverviewFree"),c=member("OverviewNotListed"),p=project("Overview P");
+        service.addToRoster(b);service.addToRoster(b);
         LocalDate start=CapacityMath.monday(CapacityService.today()).plusWeeks(1),end=start.plusDays(20);
         service.setRange(a,p,start,end,100);
         service.setProject(p,new CapacityService.ProjectPlan(60*60,start));
@@ -107,8 +108,26 @@ class CapacityApiTest extends AuthTestSupport {
         assertEquals(1,nico.segments().size());assertEquals(100,nico.segments().getFirst().percent());
         var free=o.people().stream().filter(x->x.member().id()==b).findFirst().orElseThrow();
         assertNull(free.assignedUntil());assertEquals(CapacityService.today(),free.freeFrom());assertEquals(100,free.freePercentToday());
+        assertTrue(o.people().stream().noneMatch(x->x.member().id()==c));
+        assertTrue(o.others().stream().anyMatch(x->x.id()==c));
         var progress=o.projects().stream().filter(x->x.projectId()==p).findFirst().orElseThrow();
         assertEquals(0,progress.consumedMinutes());assertEquals(3600,progress.plannedMinutes()+progress.remainingMinutes());
+    }
+    @Test void onlyAddedPeopleAreListedAndRemovalIsBlockedWhileTheyHaveAssignments(){
+        long a=member("RosterAna"),b=member("RosterBeto"),p=project("Roster P");
+        LocalDate today=CapacityService.today();
+        assertTrue(service.board(today,today.plusDays(6),null).people().stream().noneMatch(x->x.member().id()==a||x.member().id()==b));
+        service.addToRoster(a);
+        assertTrue(service.board(today,today.plusDays(6),null).people().stream().anyMatch(x->x.member().id()==a));
+        assertTrue(service.board(today,today.plusDays(6),null).people().stream().noneMatch(x->x.member().id()==b));
+        service.setRange(a,p,today,today.plusDays(10),50);
+        var blocked=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->service.removeFromRoster(a));
+        assertEquals(409,blocked.getStatusCode().value());
+        service.setRange(a,p,today,today.plusDays(10),0);
+        service.removeFromRoster(a);
+        assertTrue(service.board(today,today.plusDays(6),null).people().stream().noneMatch(x->x.member().id()==a));
+        service.setRange(b,p,today,today.plusDays(3),100); // assigned people show up even if never added explicitly
+        assertTrue(service.board(today,today.plusDays(6),null).people().stream().anyMatch(x->x.member().id()==b));
     }
     @Test void fourExportsRequireSessionAndDailyHasAnActualDateCellForEveryDay() throws Exception {
         long a=member("ExcelSample"),p=project("Excel Project");

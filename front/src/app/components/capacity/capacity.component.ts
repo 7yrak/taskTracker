@@ -17,7 +17,7 @@ interface RangeRow {id:number;memberId:number;projectId:number;startsOn:string;e
 interface Segment {projectId:number;project:string;startsOn:string;endsOn:string;percent:number}
 interface Availability {member:Member;assignedUntil:string|null;freeFrom:string|null;freeBeyondHorizon:boolean;freePercentToday:number;availableMinutes30:number;freeMinutes30:number;segments:Segment[]}
 interface Progress {projectId:number;name:string;effortMinutes:number;startsOn:string;consumedMinutes:number;plannedMinutes:number;remainingMinutes:number;finish:string|null;contributions:{memberId:number;name:string;forecastMinutes:number}[]}
-interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[]}
+interface Overview {today:string;horizonEnd:string;people:Availability[];projects:Progress[];others:Member[]}
 type View='project'|'monthly'|'daily'|'annual'|'availability';
 const palette=['#2f6fed','#e8590c','#2b9348','#9c36b5','#d6336c','#0c8599','#c9a400','#6741d9','#e03131','#5c940d','#1098ad','#a66a2c'];
 const months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -43,6 +43,7 @@ export class CapacityComponent {
     });
     readonly availabilityRows=computed(()=>[...(this.overview()?.people??[])].sort((a,b)=>(a.freeFrom??'9999').localeCompare(b.freeFrom??'9999')||a.member.name.localeCompare(b.member.name)));
     year=0;month=1;memberFilter=0;project=0; week=''; goTo=''; gridStart=''; gridDays=56;
+    newPerson=0;
     sel:{memberId:number;a:number;b:number}|null=null; dragging=false;
     rangeFrom='';rangeTo='';rangeProject=0;rangePercent=50;personRanges:RangeRow[]=[];
     projectHours:number|null=null;projectStart='';
@@ -149,6 +150,20 @@ export class CapacityComponent {
         const person=this.board()?.people.find(p=>p.member.id===s.memberId);if(!person)return;
         const lo=Math.min(s.a,s.b),hi=Math.max(s.a,s.b);
         void this.openRange(person.member,person.days[lo].date,person.days[hi].date);
+    }
+    addPerson(){
+        if(!this.newPerson)return;
+        const id=this.newPerson;
+        return this.act(async()=>{await firstValueFrom(this.http.post(this.api+'/roster/'+id,{}));this.newPerson=0;},'Persona agregada al planificador.');
+    }
+    async removePerson(m:Member){
+        if(this.working())return;
+        this.working.set(true);this.error.set('');this.message.set('');
+        try{await firstValueFrom(this.http.delete(this.api+'/roster/'+m.id));this.message.set(m.name+' salió del planificador.');await this.reload();}
+        catch(e){
+            if((e as {status?:number}).status===409)this.error.set(m.name+' tiene asignaciones vigentes. Quita o acorta sus asignaciones antes de sacarlo del planificador.');
+            else this.fail(e);
+        }finally{this.working.set(false);this.cdr.markForCheck();}
     }
     availability(id:number){return this.overview()?.people.find(x=>x.member.id===id);}
     async openRange(m:Member,from:string,to:string){

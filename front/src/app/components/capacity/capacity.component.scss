@@ -45,3 +45,5 @@ table.grid th.name button{margin-top:4px;padding:2px 6px;font-size:.72rem}
 .avail td,.avail th{vertical-align:top;white-space:normal}.avail td .seg{white-space:nowrap}
 .pill{padding:3px 9px;border-radius:99px;background:#fde8d6;color:#703711;font-size:.8rem;white-space:nowrap}.pill.free{background:#d8f2e0;color:#14572a}.pill.part{background:#fff3c4;color:#6b4e00}
 .bar{width:140px;height:10px;background:var(--bg-surface-2);border-radius:6px;overflow:hidden}.bar span{display:block;height:100%}
+
+.people-bar{align-items:flex-end}.people-bar select{min-width:220px}table.grid th.name button+button{margin-left:4px}
