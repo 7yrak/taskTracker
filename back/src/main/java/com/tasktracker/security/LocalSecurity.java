@@ -56,6 +56,9 @@ public class LocalSecurity {
     @Bean
     SecurityFilterChain securityChain(HttpSecurity http, LoginThrottle throttle) throws Exception {
         http.authorizeHttpRequests(a -> a
+            // El reenvío interno a /error no lleva la identidad del portal: sin esto, cualquier rechazo (409, 400, 404)
+            // llegaba al navegador como 401 y lo mandaba a iniciar sesión. Pedir /error directamente sigue exigiendo acceso.
+            .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
             .requestMatchers("/", "/index.html", "/*.js", "/*.css", "/*.ico", "/*.svg", "/assets/**",
                 "/dashboard", "/projects", "/tasks", "/incidents", "/overtime", "/team", "/reminders", "/acceso",
                 "/auth/csrf", "/auth/login").permitAll()
