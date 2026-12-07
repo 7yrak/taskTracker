@@ -1,5 +1,4 @@
--- Apply only to the selected TaskTracker database, after backup and acceptance.
-BEGIN;
+-- Capacidad. Idempotente: sirve para bases que ya tenían capacity-v1 y para las que no.
 CREATE TABLE IF NOT EXISTS capacity_project (
   project_id bigint PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
   effort_minutes integer NOT NULL CHECK (effort_minutes > 0 AND effort_minutes <= 6000000),
@@ -47,4 +46,3 @@ CREATE TABLE IF NOT EXISTS capacity_range (
   percentage integer NOT NULL CHECK(percentage BETWEEN 1 AND 100)
 );
 CREATE INDEX IF NOT EXISTS capacity_range_person ON capacity_range(member_id, starts_on, ends_on);
-COMMIT;

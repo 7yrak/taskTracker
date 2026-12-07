@@ -20,7 +20,7 @@ pipeline {
           mkdir -p dist-package/backend dist-package/frontend
           cp back/target/task-tracker-backend-*.jar dist-package/backend/
           cp -r front/dist/frontend/browser/. dist-package/frontend/
-          cp back/deploy/capacity-v1.sql dist-package/
+          cp back/src/main/resources/db/migration/V2__capacidad.sql dist-package/
           git rev-parse HEAD > dist-package/revision.txt
           zip -qr tasktracker-capacity.zip dist-package
           sha256sum tasktracker-capacity.zip > tasktracker-capacity.zip.sha256

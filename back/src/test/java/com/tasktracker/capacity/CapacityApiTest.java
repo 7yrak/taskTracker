@@ -33,7 +33,7 @@ class CapacityApiTest extends AuthTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ProjectRepository projects;
     @Autowired TeamMemberRepository team;
-    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("deploy/capacity-v1.sql")).execute(source);}
+    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql")).execute(source);}
     long member(String name){return team.save(TeamMember.builder().name(name).email(name.toLowerCase()+"@example.test").build()).getId();}
     long project(String name){return projects.save(Project.builder().name(name).build()).getId();}
     LocalDate d(String s){return LocalDate.parse(s);}
