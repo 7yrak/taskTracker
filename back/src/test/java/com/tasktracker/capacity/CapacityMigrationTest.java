@@ -24,13 +24,13 @@ class CapacityMigrationTest {
     }
     @Test void addsCapacityRangeOnADatabaseThatAlreadyHadAPartialCapacitySchema() throws Exception {
         base("mig_existing",true);
-        assertEquals(1,flyway("mig_existing").migrate().migrationsExecuted);
+        assertEquals(2,flyway("mig_existing").migrate().migrationsExecuted);
         assertTrue(exists("mig_existing","capacity_range"));
         assertEquals(0,flyway("mig_existing").migrate().migrationsExecuted);
     }
     @Test void createsEveryCapacityTableOnADatabaseWithoutThem() throws Exception {
         base("mig_fresh",false);
         flyway("mig_fresh").migrate();
-        for(var t:new String[]{"capacity_project","capacity_member","capacity_close","capacity_absence","capacity_rule","capacity_range"})assertTrue(exists("mig_fresh",t),t);
+        for(var t:new String[]{"capacity_project","capacity_member","capacity_close","capacity_absence","capacity_rule","capacity_range","capacity_roster"})assertTrue(exists("mig_fresh",t),t);
     }
 }

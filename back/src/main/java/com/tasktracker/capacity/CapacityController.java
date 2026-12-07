@@ -51,6 +51,8 @@ public class CapacityController {
         service.setRange(id,e.projectId(),e.from(),e.to(),e.percent());return ResponseEntity.noContent().build();
     }
     @DeleteMapping("/ranges/{id}") public ResponseEntity<Void> deleteRange(@PathVariable long id){service.deleteRange(id);return ResponseEntity.noContent().build();}
+    @PostMapping("/roster/{memberId}") public ResponseEntity<Void> addPerson(@PathVariable long memberId){service.addToRoster(memberId);return ResponseEntity.noContent().build();}
+    @DeleteMapping("/roster/{memberId}") public ResponseEntity<Void> removePerson(@PathVariable long memberId){service.removeFromRoster(memberId);return ResponseEntity.noContent().build();}
     @PostMapping("/copy-week") public List<CapacityService.CopyItem> copy(@RequestBody Copy p){return service.copy(p.week(),p.memberId(),p.confirm());}
     @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam LocalDate from,@RequestParam LocalDate to){return service.absences(from,to);}
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}

@@ -9,6 +9,16 @@
   @if(error()){<p role="alert" class="error">{{error()}}</p>}
   @if(message()){<p role="status" class="notice">{{message()}}</p>}
   @if(loading()){<p aria-live="polite">Calculando capacidad…</p>}
+  @if(view==='daily'||view==='availability'){
+    @if(overview();as ov){
+      <div class="tools people-bar">
+        <label>Agregar persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir del equipo…</option>@for(m of ov.others;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+        <button class="primary" (click)="addPerson()" [disabled]="working()||!newPerson">Agregar</button>
+        @if(!ov.others.length&&ov.people.length){<small>Todo el equipo ya está en el planificador.</small>}
+        @if(!ov.people.length){<small>Aún no hay personas. Agrega a quienes quieres planificar, una a una.</small>}
+      </div>
+    }
+  }
   @if(view==='availability'){
     @if(overview();as o){
       <p class="hint">Quién está asignado hasta cuándo y desde qué día queda libre para otro proyecto (próximos 12 meses). Ordenado por quién se libera primero.</p>
@@ -21,7 +31,7 @@
             <td><strong>{{a.freeBeyondHorizon?'Después de '+fmt(o.horizonEnd):a.freeFrom===o.today?'Ya está libre':fmt(a.freeFrom)}}</strong></td>
             <td>@for(s of a.segments;track $index){<div class="seg"><i class="dot" [style.background]="colorOf(s.projectId)"></i>{{s.project}} · {{s.percent}}% · {{fmt(s.startsOn)}} → {{fmt(s.endsOn)}}</div>}@empty{<small>Sin asignaciones</small>}</td>
             <td>{{hours(a.freeMinutes30)}} libres de {{hours(a.availableMinutes30)}}</td>
-            <td><button (click)="assignFromAvailability(a)">Asignar</button></td>
+            <td><button (click)="assignFromAvailability(a)">Asignar</button> <button (click)="removePerson(a.member)" [disabled]="working()" title="Sacar del planificador">Quitar</button></td>
           </tr>
         }
       </tbody></table></div>
@@ -78,6 +88,7 @@
                   <strong>{{p.member.name}}</strong>
                   @if(av){<small>{{av.assignedUntil?'Asignado hasta '+fmt(av.assignedUntil):'Sin asignaciones'}}</small><small class="free">{{av.freeBeyondHorizon?'Libre después de '+fmt(o2()):av.freeFrom===now()?'Libre ahora':'Libre desde '+fmt(av.freeFrom)}}</small>}
                   <button (click)="openCalendar(p.member)">Jornada y ausencias</button>
+                  <button (click)="removePerson(p.member)" [disabled]="working()" title="Sacar del planificador">Quitar</button>
                 </th>
                 @for(d of p.days;track d.date;let i=$index){
                   <td class="cell" [class.off]="!d.available" [class.over]="d.overload>0" [class.today]="d.date===now()" [class.sel]="isSel(p,i)"
@@ -117,7 +128,7 @@
         </tbody></table></div>
       }
     }
-    @if(!b.people.length){<p>No hay personas en este filtro. Agrega integrantes desde Equipo para empezar.</p>}
+    @if(!b.people.length){<p>No hay personas para mostrar. Agrégalas con «Agregar persona» en Equipo por día o Disponibilidad.</p>}
   }
   @if(drawer){
     <section class="drawer" aria-label="Editar capacidad">
