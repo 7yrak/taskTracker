@@ -31,6 +31,7 @@ public class CapacityController {
     @GetMapping("/project/{id}") public CapacityService.Forecast project(@PathVariable long id,@RequestParam LocalDate week,@RequestParam LocalDate through){
         return service.forecast(id,week,through);
     }
+    @GetMapping("/project/{id}/detail") public CapacityService.ProjectDetail detail(@PathVariable long id){return service.detail(id);}
     @PutMapping("/project/{id}") public ResponseEntity<Void> project(@PathVariable long id,@RequestBody CapacityService.ProjectPlan p){
         service.setProject(id,p);return ResponseEntity.noContent().build();
     }
@@ -78,21 +79,26 @@ public class CapacityController {
     @DeleteMapping("/project/{id}") public ResponseEntity<Void> clearProject(@PathVariable long id){service.clearProject(id);return ResponseEntity.noContent().build();}
     @PutMapping("/holidays") public ResponseEntity<Void> close(@RequestBody ClosedDay d){service.close(d.date(),d.region(),d.label());return ResponseEntity.noContent().build();}
     @GetMapping("/excel/{view}") public ResponseEntity<byte[]> download(@PathVariable String view,@RequestParam int year,
-            @RequestParam(defaultValue="1") int month,@RequestParam(required=false) LocalDate week,
+            @RequestParam(defaultValue="1") int month,
             @RequestParam(required=false) Long projectId,@RequestParam(required=false) Long memberId) throws IOException {
-        if(year<2020||year>2100||month<1||month>12||!Set.of("project","monthly","daily","annual").contains(view))
+        if(year<2020||year>2100||month<1||month>12||!Set.of("project","monthly","daily","annual","availability","absences").contains(view))
             CapacityService.bad("Vista, mes o año inválidos.");
-        LocalDate start=LocalDate.of(year,1,1), end=start.plusYears(1).minusDays(1);
-        CapacityService.Forecast forecast=null;
-        if("monthly".equals(view)){start=LocalDate.of(year,month,1);end=start.plusMonths(1).minusDays(1);}
+        byte[] result;
         if("project".equals(view)){
-            if(projectId==null||week==null)CapacityService.bad("Selecciona proyecto y semana.");
-            start=CapacityMath.monday(week); end=start.plusDays(6);
-            forecast=service.forecast(projectId,week,LocalDate.of(week.getYear()+1,12,31));
+            if(projectId==null)CapacityService.bad("Selecciona un proyecto.");
+            result=excel.project(service.detail(projectId));
+        }else if("availability".equals(view)){
+            result=excel.availability(service.overview());
+        }else if("absences".equals(view)){
+            var all=service.absences(LocalDate.of(year,1,1),LocalDate.of(year,12,31)).stream().filter(a->memberId==null||a.memberId()==memberId).toList();
+            result=excel.absenceList(all,service.members(),service.absenceLabels(),service.holidays(year));
+        }else{
+            LocalDate start=LocalDate.of(year,1,1), end=start.plusYears(1).minusDays(1);
+            if("monthly".equals(view)){start=LocalDate.of(year,month,1);end=start.plusMonths(1).minusDays(1);}
+            var b=service.board(start,end,memberId);
+            if(b.people().size()>200)CapacityService.bad("Selecciona una persona para exportar un equipo de este tamaño.");
+            result=excel.render(view,b,service.absenceStyles(),CapacityService.today());
         }
-        var b=service.board(start,end,memberId);
-        if(b.people().size()>200)CapacityService.bad("Selecciona una persona para exportar un equipo de este tamaño.");
-        var result=excel.render(view,b,projectId,forecast);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.CONTENT_DISPOSITION,
                 "attachment; filename=tasktracker-capacidad-"+view+"-"+year+".xlsx")
             .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(result);

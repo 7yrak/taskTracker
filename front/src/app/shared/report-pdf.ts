@@ -33,6 +33,8 @@ export class ReportPdf {
     }
   }
 
+  newPage() { this.doc.addPage(); this.y = 43; }
+
   table(title: string, head: string[], body: (string | number)[][],
     options: UserOptions = {}) {
     const doc = this.doc;

@@ -251,16 +251,45 @@ class CapacityApiTest extends AuthTestSupport {
             try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))){
                 assertNotNull(wb.getSheetAt(0).getRow(0));
                 if(v.equals("daily")){
-                    var first=wb.getSheetAt(0).getRow(0);
+                    assertEquals("Calendario",wb.getSheetName(0));
+                    var painted=wb.getSheet("Calendario").getRow(2);
+                    assertEquals("ExcelSample",painted.getCell(0).getStringCellValue());
+                    assertEquals("Excel Project",painted.getCell(1).getStringCellValue());
+                    assertEquals(75,painted.getCell(4).getNumericCellValue()); // lunes 3 de enero
+                    var days=wb.getSheet("Diaria por fecha");
+                    var first=days.getRow(0);
                     assertEquals(367,first.getLastCellNum());
                     assertTrue(DateUtil.isCellDateFormatted(first.getCell(60)));
                     assertEquals(d("2028-02-29"),first.getCell(60).getLocalDateTimeCellValue().toLocalDate());
                     assertEquals(d("2028-12-31"),first.getCell(366).getLocalDateTimeCellValue().toLocalDate());
-                    assertEquals(6.3,wb.getSheetAt(0).getRow(1).getCell(3).getNumericCellValue());
+                    assertEquals(6.3,days.getRow(1).getCell(3).getNumericCellValue());
                     assertNotNull(wb.getSheet("Detalle diario"));
                 }
             }
         }
+    }
+    @Test void projectDetailCountsHoursEvenWithoutATotalAndExportsThem() throws Exception {
+        long a=member("DetailAna"),p=project("Detail P");
+        LocalDate start=CapacityMath.monday(CapacityService.today()).plusWeeks(2);
+        service.setRange(a,p,start,start.plusDays(11),50);
+        var open=service.detail(p);
+        assertNull(open.project().effortMinutes());
+        assertTrue(open.future()>0);assertEquals(0,open.past());assertEquals(0,open.remaining());assertNull(open.finish());
+        assertEquals(open.future(),open.members().getFirst().futureMinutes());
+        assertEquals(open.future(),open.periods().getFirst().minutes());
+        assertEquals(open.future(),open.months().stream().mapToInt(m->m.futureMinutes()).sum());
+        assertEquals(open.future(),open.weeks().stream().mapToInt(w->w.futureMinutes()).sum());
+        service.setProject(p,new CapacityService.ProjectPlan(open.future()+600,start));
+        assertEquals(600,service.detail(p).remaining());
+        mvc.perform(get("/api/capacity/project/"+p+"/detail").with(owner())).andExpect(status().isOk());
+        var bytes=mvc.perform(get("/api/capacity/excel/project?year="+start.getYear()+"&projectId="+p).with(owner()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))){
+            assertEquals(open.future()/60d,wb.getSheet("Personas").getRow(1).getCell(4).getNumericCellValue(),0.001);
+            assertNotNull(wb.getSheet("Horas por mes"));assertNotNull(wb.getSheet("Períodos"));
+        }
+        for(String view:List.of("availability","absences"))
+            mvc.perform(get("/api/capacity/excel/"+view+"?year="+start.getYear()).with(owner())).andExpect(status().isOk());
     }
     @Test void overlappingAbsencesAreNotCountedTwice(){
         assertEquals(300,CapacityMath.unavailable(480,List.of(new CapacityMath.Span(30,240),new CapacityMath.Span(120,330))));

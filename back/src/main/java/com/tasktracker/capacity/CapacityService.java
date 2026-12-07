@@ -64,6 +64,67 @@ public class CapacityService {
     public record Overview(LocalDate today,LocalDate horizonEnd,List<Availability> people,List<ProjectProgress> projects,List<Member> others){}
     public record Forecast(Project project,int assignedInWeek,int planned,int remaining,LocalDate finish,int past,int future,List<Contribution> contributions){}
     public record Contribution(long memberId,String name,int weeklyMinutes,int forecastMinutes,int pastMinutes,int futureMinutes){}
+    public record MemberHours(long memberId,String name,int pastMinutes,int futureMinutes,int percentToday){}
+    public record MonthHours(String month,int pastMinutes,int futureMinutes,Map<Long,Integer> byMember){}
+    public record WeekHours(LocalDate week,int pastMinutes,int futureMinutes){}
+    public record Period(long rangeId,long memberId,String name,LocalDate startsOn,LocalDate endsOn,int percent,int minutes){}
+    /** Todo lo de un proyecto: horas consumidas y planificadas por persona, mes y semana, aunque no tenga horas totales. */
+    public record ProjectDetail(Project project,LocalDate today,int past,int future,int remaining,int excess,LocalDate finish,int fullWeekMinutes,
+                                List<MemberHours> members,List<MonthHours> months,List<WeekHours> weeks,List<Period> periods){}
+    public record Style(String letter,String color){}
+    public Map<String,Style> absenceStyles(){
+        var styles=new HashMap<String,Style>();
+        db.query("SELECT code,letter,color FROM catalog_option WHERE catalog='ABSENCE_TYPE'",r->{styles.put(r.getString(1),new Style(r.getString(2),r.getString(3)));});
+        return styles;
+    }
+    @Transactional(readOnly=true)
+    public ProjectDetail detail(long id){
+        var conf=projects().stream().filter(x->x.id()==id).findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Proyecto inexistente."));
+        LocalDate today=today(), last=lastAssigned(id);
+        var ranges=db.query("SELECT id,member_id,project_id,starts_on,ends_on,percentage FROM capacity_range WHERE project_id=? ORDER BY starts_on,member_id",
+            (r,i)->new RangeItem(r.getLong(1),r.getLong(2),r.getLong(3),r.getObject(4,LocalDate.class),r.getObject(5,LocalDate.class),r.getInt(6)),id);
+        var names=members().stream().collect(Collectors.toMap(Member::id,Member::name));
+        var past=new HashMap<Long,Integer>(); var future=new HashMap<Long,Integer>(); var percentToday=new HashMap<Long,Integer>();
+        var months=new TreeMap<String,int[]>(); var byMonth=new HashMap<String,Map<Long,Integer>>();
+        var weeks=new TreeMap<LocalDate,int[]>(); var byRange=new HashMap<Long,Integer>(); var involved=new LinkedHashSet<Long>();
+        int target=conf.effortMinutes()==null?0:conf.effortMinutes(), used=0;
+        LocalDate finish=null;
+        LocalDate from=countingStart(id,last==null?today:last);
+        if(last!=null){
+            validateRange(from,last,366*8);
+            for(LocalDate cursor=from;!cursor.isAfter(last);cursor=cursor.plusDays(366)){
+                LocalDate end=cursor.plusDays(365).isAfter(last)?last:cursor.plusDays(365);
+                var b=board(cursor,end,null);
+                for(int i=0;i<=ChronoUnit.DAYS.between(cursor,end);i++){
+                    LocalDate date=cursor.plusDays(i);
+                    int slot=date.isBefore(today)?0:1;
+                    var month=months.computeIfAbsent(date.toString().substring(0,7),k->new int[2]);
+                    var week=weeks.computeIfAbsent(CapacityMath.monday(date),k->new int[2]);
+                    for(var person:b.people())for(var a:person.days().get(i).allocations()){
+                        if(a.projectId()!=id)continue;
+                        long member=person.member().id();
+                        involved.add(member);
+                        if(date.equals(today))percentToday.put(member,a.percent());
+                        if(a.minutes()==0)continue;
+                        (slot==0?past:future).merge(member,a.minutes(),Integer::sum);
+                        month[slot]+=a.minutes(); week[slot]+=a.minutes();
+                        byMonth.computeIfAbsent(date.toString().substring(0,7),k->new HashMap<>()).merge(member,a.minutes(),Integer::sum);
+                        for(var r:ranges)if(r.memberId()==member&&!date.isBefore(r.startsOn())&&!date.isAfter(r.endsOn()))byRange.merge(r.id(),a.minutes(),Integer::sum);
+                        used+=a.minutes();
+                        if(target>0&&finish==null&&used>=target)finish=date;
+                    }
+                }
+            }
+        }
+        int done=sum(past), planned=sum(future);
+        var people=involved.stream().map(m->new MemberHours(m,names.get(m),past.getOrDefault(m,0),future.getOrDefault(m,0),percentToday.getOrDefault(m,0)))
+            .sorted(Comparator.comparing(MemberHours::name)).toList();
+        int[] base=defaultWeek();
+        return new ProjectDetail(conf,today,done,planned,Math.max(0,target-done-planned),target>0?Math.max(0,done+planned-target):0,finish,Arrays.stream(base).sum(),people,
+            months.entrySet().stream().map(e->new MonthHours(e.getKey(),e.getValue()[0],e.getValue()[1],byMonth.getOrDefault(e.getKey(),Map.of()))).toList(),
+            weeks.entrySet().stream().map(e->new WeekHours(e.getKey(),e.getValue()[0],e.getValue()[1])).toList(),
+            ranges.stream().map(r->new Period(r.id(),r.memberId(),names.get(r.memberId()),r.startsOn(),r.endsOn(),r.percent(),byRange.getOrDefault(r.id(),0))).toList());
+    }
     static LocalDate today(){return LocalDate.now(CHILE);}
     public List<Member> members(){
         int[] base=defaultWeek();

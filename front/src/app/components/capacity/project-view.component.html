@@ -1,0 +1,80 @@
+<div class="tools">
+  <label>Proyecto <select [ngModel]="projectId" (ngModelChange)="select($event)"><option [ngValue]="0">Seleccionar</option>@for(pr of projects;track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>
+</div>
+@if(error()){<p role="alert" class="error">{{error()}}</p>}
+@if(message()){<p role="status" class="notice">{{message()}}</p>}
+
+@if(detail();as d){
+  @let s=status(d);
+  <p class="status" [attr.data-tone]="s.tone">{{s.text}}</p>
+
+  <div class="stats">
+    <div>Horas totales <strong>{{d.project.effortMinutes?hours(d.project.effortMinutes):'Sin definir'}}</strong></div>
+    <div>Consumidas hasta ayer <strong>{{hours(d.past)}}</strong></div>
+    <div>Planificadas desde hoy <strong>{{hours(d.future)}}</strong></div>
+    <div>Sin asignar <strong>{{d.project.effortMinutes?hours(d.remaining):'—'}}</strong></div>
+    <div>Personas <strong>{{d.members.length}}</strong></div>
+  </div>
+  <div class="progress" [attr.aria-label]="'Consumido '+hours(d.past)+', planificado '+hours(d.future)">
+    <span [style.width.%]="pct(d,d.past)" [style.background]="color"></span>
+    <span class="planned" [style.width.%]="pct(d,d.past+d.future)-pct(d,d.past)" [style.background]="color"></span>
+  </div>
+
+  <div class="tools hours-form">
+    <label>Horas totales del proyecto <input type="number" min="0.01" step="0.25" [(ngModel)]="hoursTotal"></label>
+    <label>Inicio <input type="date" [(ngModel)]="startsOn"></label>
+    <button (click)="saveHours()" [disabled]="working()">Guardar horas</button>
+  </div>
+
+  @if(chart;as c){
+    <h2>Horas acumuladas</h2>
+    <div class="legend">
+      <span><i class="stroke" [style.borderColor]="color"></i>Consumido</span>
+      <span><i class="stroke dashed" [style.borderColor]="color"></i>Planificado</span>
+      @if(c.target!==null){<span><i class="stroke total"></i>Total del proyecto</span>}
+      <span class="readout" aria-live="polite">@if(hover();as h){Semana del {{fmt(h.week)}}: {{hours(h.added)}} · acumulado {{hours(h.total)}}}</span>
+    </div>
+    <div class="chart">
+      <svg [attr.viewBox]="'0 0 '+width+' '+height" role="img" aria-label="Horas acumuladas por semana. El detalle está en la tabla Horas por mes." (mouseleave)="hover.set(null)">
+        @for(t of c.ticks;track t.y){<line class="grid-line" [attr.x1]="left" [attr.x2]="right" [attr.y1]="t.y" [attr.y2]="t.y"/><text class="axis" [attr.x]="left-8" [attr.y]="t.y+4" text-anchor="end">{{t.label}}</text>}
+        @for(l of c.labels;track l.x){<text class="axis" [attr.x]="l.x" [attr.y]="height-8" text-anchor="middle">{{l.label}}</text>}
+        @if(c.target!==null){<line class="target" [attr.x1]="left" [attr.x2]="right" [attr.y1]="c.target" [attr.y2]="c.target"/>}
+        <polyline class="series" [attr.points]="c.done" [attr.stroke]="color"/>
+        <polyline class="series dashed" [attr.points]="c.planned" [attr.stroke]="color"/>
+        @if(c.points.length===1){<circle [attr.cx]="c.points[0].x" [attr.cy]="c.points[0].y" r="5" [attr.fill]="color"/>}
+        @if(hover();as h){<line class="cross" [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="12" [attr.y2]="base"/><circle [attr.cx]="h.x" [attr.cy]="h.y" r="5" [attr.fill]="color" class="marker"/>}
+        @for(p of c.points;track p.week){<rect class="hit" [attr.x]="p.x-c.slot/2" y="0" [attr.width]="c.slot" [attr.height]="base" (mouseenter)="hover.set(p)" (click)="hover.set(p)"/>}
+      </svg>
+    </div>
+  }
+
+  <h2>Equipo del proyecto</h2>
+  <div class="table-wrap"><table class="team"><thead><tr><th>Persona</th><th>Hoy</th><th>Consumidas</th><th>Planificadas</th><th>Total</th><th>Participación</th><th>Períodos asignados</th></tr></thead><tbody>
+    @for(m of d.members;track m.memberId){
+      <tr>
+        <th>{{m.name}}</th>
+        <td>{{m.percentToday?m.percentToday+'%':'—'}}</td>
+        <td>{{hours(m.pastMinutes)}}</td><td>{{hours(m.futureMinutes)}}</td><td><strong>{{hours(m.pastMinutes+m.futureMinutes)}}</strong></td>
+        <td><div class="bar"><span [style.width.%]="share(d,m.pastMinutes+m.futureMinutes)" [style.background]="color"></span></div><small>{{share(d,m.pastMinutes+m.futureMinutes)}}%</small></td>
+        <td>@for(p of periodsOf(d,m.memberId);track p.rangeId){<button class="period" [class.done]="p.endsOn<d.today" (click)="openCalendar.emit(p.startsOn)" title="Ver en el calendario">{{fmt(p.startsOn)}} → {{fmt(p.endsOn)}} · {{p.percent}}% · {{hours(p.minutes)}}</button>}</td>
+      </tr>
+    }@empty{<tr><td colspan="7">Nadie está asignado a este proyecto todavía.</td></tr>}
+  </tbody></table></div>
+
+  <div class="tools assign">
+    <label>Asignar persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir…</option>@for(m of people;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+    <label>Desde <input type="date" [(ngModel)]="from"></label>
+    <label>Hasta <input type="date" [(ngModel)]="to"></label>
+    <label>% de su jornada <input type="number" min="1" max="100" step="5" [(ngModel)]="percent"></label>
+    <button class="primary" (click)="assign()" [disabled]="working()||!newPerson">Asignar</button>
+  </div>
+
+  @if(d.months.length&&d.members.length){
+    <h2>Horas por mes</h2>
+    <div class="table-wrap"><table><thead><tr><th>Mes</th>@for(m of d.members;track m.memberId){<th>{{m.name}}</th>}<th>Total</th></tr></thead><tbody>
+      @for(month of d.months;track month.month){
+        <tr [class.done]="isPastMonth(d,month.month)"><th>{{monthName(month.month)}}</th>@for(m of d.members;track m.memberId){<td>{{month.byMember[m.memberId]?hours(month.byMember[m.memberId]):'—'}}</td>}<td><strong>{{hours(month.pastMinutes+month.futureMinutes)}}</strong></td></tr>
+      }
+    </tbody></table></div>
+  }
+}
