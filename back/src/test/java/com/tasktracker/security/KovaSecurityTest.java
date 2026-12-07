@@ -66,7 +66,7 @@ class KovaSecurityTest {
   return login.clientRegistration(registrations.findByRegistrationId("kova"));
  }
  @Test void anonymousCannotReadAnyBusinessApi() throws Exception {
-  for(String path:List.of("/api/projects","/api/tasks","/api/incidents","/api/overtime","/api/team","/api/reminders","/api/stats"))
+  for(String path:List.of("/api/projects","/api/tasks","/api/overtime","/api/team","/api/reminders","/api/stats"))
    mvc.perform(get(path)).andExpect(status().isUnauthorized());
  }
  @Test void requiresCsrfBeforeAnyWrite() throws Exception {

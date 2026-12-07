@@ -29,8 +29,6 @@ class TaskViewExcelApiTest extends AuthTestSupport {
     @Autowired TaskRepository tasks;
     @Autowired ProjectRepository projects;
     @Autowired OvertimeService overtime;
-    @Autowired IncidentRepository incidents;
-    @Autowired IncidentExcelService incidentExcel;
 
     Task task(Project project, String title, int progress) {
         var value = new Task(); value.setTitle(title); value.setProject(project);
@@ -66,11 +64,6 @@ class TaskViewExcelApiTest extends AuthTestSupport {
         for (int n = 0; n < 12; n++) ids.add(overtime.save(null, new OvertimeRequest(project.getId(), LocalDate.of(2026,10,20+n%8),
             n%2 == 0 ? "Sergio" : "Nicolás", n%2 == 0 ? "Validación del cierre mensual y revisión de observaciones con el equipo de certificación" : "Soporte de integración y seguimiento de entregas", new BigDecimal("2.25"), "Por confirmar", n%3 == 0)).id());
         sample("horas-extras.xlsx", overtime.exportExcel(ids));
-        var incident = new Incident(); incident.setProject(project); incident.setTitle("Validar mensajes de error del formulario");
-        incident.setDescription("Al guardar un formulario incompleto, se debe identificar cada campo pendiente y conservar la información ingresada.");
-        incident.setReporter("Sergio"); incident.setDetectedEnvironment(IncidentEnvironment.CERT); incident.setPriority(TaskPriority.HIGH);
-        incident.setDueDate(LocalDate.of(2026,11,15)); incidents.save(incident);
-        sample("incidentes.xlsx", incidentExcel.export(project.getId()));
     }
 
     @Test void exportRequiresSessionCsrfAndValidSelection() throws Exception {

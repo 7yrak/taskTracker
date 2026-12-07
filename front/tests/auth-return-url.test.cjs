@@ -20,7 +20,7 @@ const { safeReturnUrl } = exportsForTest;
 
 test('acepta rutas internas', () => {
   assert.equal(safeReturnUrl('/tasks'), '/tasks');
-  assert.equal(safeReturnUrl('/incidents?projectId=2'), '/incidents?projectId=2');
+  assert.equal(safeReturnUrl('/overtime?projectId=2'), '/overtime?projectId=2');
 });
 
 test('sin destino válido vuelve al dashboard', () => {

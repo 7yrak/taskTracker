@@ -4,9 +4,9 @@ La ficha reúne datos existentes sin modificar el esquema ni crear cuentas nueva
 
 ## Ficha
 
-`GET /api/projects/{id}/detail` devuelve el proyecto y sus tareas, miembros vinculados, incidentes y horas extras. Incluye las tareas de proyectos finalizados, cerrados o detenidos, que siguen consultables desde su ficha. El equipo reúne miembros explícitos y responsables de tareas e incidentes; no incluye personas ajenas al proyecto.
+`GET /api/projects/{id}/detail` devuelve el proyecto y sus tareas, miembros vinculados y horas extras. Incluye las tareas de proyectos finalizados, cerrados o detenidos, que siguen consultables desde su ficha. El equipo reúne miembros explícitos y responsables de tareas; no incluye personas ajenas al proyecto.
 
-La interfaz `/projects/:id` ofrece resumen, tareas con jerarquía, incidentes, equipo y horas extras. Las fechas se derivan de las tareas ejecutables. Las métricas de la ficha cuentan las hojas para evitar duplicar grupos y subtareas. Los enlaces a las pantallas de gestión de incidentes y horas preservan el filtro del proyecto.
+La interfaz `/projects/:id` ofrece resumen, tareas con jerarquía, equipo y horas extras. Las fechas se derivan de las tareas ejecutables. Las métricas de la ficha cuentan las hojas para evitar duplicar grupos y subtareas. Los enlaces a las pantallas de gestión de horas preservan el filtro del proyecto.
 
 ## Lotes
 

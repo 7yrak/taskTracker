@@ -45,8 +45,7 @@ final class ExcelReportStyle {
                     return value;
                 });
                 entry.setCellStyle(styled);
-                boolean stateColumn = sheet.getSheetName().equals("Tareas") && (c == 3 || c == 4)
-                    || sheet.getSheetName().equals("Incidentes") && (c == 4 || c == 16);
+                boolean stateColumn = sheet.getSheetName().equals("Tareas") && (c == 3 || c == 4);
                 if (row.getRowNum() > 0 && stateColumn && entry.getCellType() == CellType.STRING) {
                     String text = entry.getStringCellValue();
                     String stateColor = switch (text) {
