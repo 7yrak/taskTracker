@@ -47,3 +47,13 @@ table.grid th.name button{margin-top:4px;padding:2px 6px;font-size:.72rem}
 .bar{width:140px;height:10px;background:var(--bg-surface-2);border-radius:6px;overflow:hidden}.bar span{display:block;height:100%}
 
 .people-bar{align-items:flex-end}.people-bar select{min-width:220px}table.grid th.name button+button{margin-left:4px}
+
+[data-kind]{--kind:#64748b}[data-kind=VACACIONES]{--kind:#facc15}[data-kind=LICENCIA]{--kind:#f87171}[data-kind=ADMINISTRATIVO]{--kind:#2dd4bf}[data-kind=PERMISO]{--kind:#f9a8d4}
+.tag{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:4px;text-align:center;font-style:normal;font-weight:700;font-size:.72rem;background:var(--kind);color:#111827;margin-right:4px;flex:none}
+.cell{position:relative}.cell.away{background:var(--kind)!important}
+.cell .code{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#111827;pointer-events:none}
+.cell:not(.away) .code{inset:auto 0 0 0;background:var(--kind);font-size:.65rem}
+.absence-form{align-items:flex-end}
+[data-kind=FERIADO]{--kind:#a5b4fc}
+.cell.holiday{background:var(--bg-surface-2)!important}.cell.holiday .code{inset:0;background:#a5b4fc;font-size:.8rem}
+.holidays{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px;margin:8px 0}.holidays span{display:flex;align-items:center;gap:6px;font-size:.9rem}

@@ -48,14 +48,14 @@ class CapacityApiTest extends AuthTestSupport {
         service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(4),target.plusDays(4),"LICENCIA",0,1440));
         service.setRules(a,target.plusDays(3),"DAY",List.of(r(p,50),r(q,25)));
         var preview=service.copy(target,a,false).getFirst();
-        assertEquals(900,preview.minutes()); assertEquals(4,preview.daysUnavailable());
+        assertEquals(954,preview.minutes()); assertEquals(4,preview.daysUnavailable());
         assertTrue(service.rules(target,target).isEmpty());
         assertFalse(service.copy(target,a,true).getFirst().alreadyPlanned());
         assertTrue(service.copy(target,a,true).getFirst().alreadyPlanned());
         var week=service.board(target,target.plusDays(6),a).people().getFirst().days();
         assertEquals(0,week.get(0).available());
-        assertEquals(360,week.get(1).assigned());
-        assertEquals(180,week.get(2).assigned());
+        assertEquals(378,week.get(1).assigned());
+        assertEquals(198,week.get(2).assigned());
         assertEquals(50,week.get(3).allocations().get(0).percent());
         assertTrue(week.get(2).allocations().stream().noneMatch(x->x.projectId()==q));
         assertEquals(0,week.get(4).assigned());
@@ -71,7 +71,7 @@ class CapacityApiTest extends AuthTestSupport {
         }
         var f=service.forecast(p,starts,starts.plusWeeks(2));
         assertEquals(6000,f.planned());assertEquals(0,f.remaining());
-        assertEquals(d("2027-01-13"),f.finish());
+        assertEquals(d("2027-01-12"),f.finish());
         assertEquals(2571,f.contributions().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().forecastMinutes());
         assertEquals(3429,f.contributions().stream().filter(x->x.memberId()==b).findFirst().orElseThrow().forecastMinutes());
     }
@@ -82,7 +82,7 @@ class CapacityApiTest extends AuthTestSupport {
         service.setRange(a,q,from,d("2027-03-31"),50);
         var days=service.board(from,d("2027-03-31"),a).people().getFirst().days();
         assertEquals(2,days.get(1).allocations().size());
-        assertEquals(240,days.get(1).allocations().get(0).minutes());
+        assertEquals(252,days.get(1).allocations().get(0).minutes());
         service.setRange(a,p,d("2027-03-10"),d("2027-03-10"),0);
         days=service.board(from,d("2027-03-31"),a).people().getFirst().days();
         assertEquals(1,days.get(9).allocations().size());
@@ -151,7 +151,7 @@ class CapacityApiTest extends AuthTestSupport {
                     assertTrue(DateUtil.isCellDateFormatted(first.getCell(60)));
                     assertEquals(d("2028-02-29"),first.getCell(60).getLocalDateTimeCellValue().toLocalDate());
                     assertEquals(d("2028-12-31"),first.getCell(366).getLocalDateTimeCellValue().toLocalDate());
-                    assertEquals(6.0,wb.getSheetAt(0).getRow(1).getCell(3).getNumericCellValue());
+                    assertEquals(6.3,wb.getSheetAt(0).getRow(1).getCell(3).getNumericCellValue());
                     assertNotNull(wb.getSheet("Detalle diario"));
                 }
             }

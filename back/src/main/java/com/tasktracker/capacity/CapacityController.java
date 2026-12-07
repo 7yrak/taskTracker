@@ -57,6 +57,7 @@ public class CapacityController {
     @GetMapping("/absences") public List<CapacityService.Absence> absences(@RequestParam LocalDate from,@RequestParam LocalDate to){return service.absences(from,to);}
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
     @DeleteMapping("/absences/{id}") public ResponseEntity<Void> delete(@PathVariable long id){service.deleteAbsence(id);return ResponseEntity.noContent().build();}
+    @GetMapping("/holidays") public List<CapacityService.Holiday> holidays(@RequestParam int year){return service.holidays(year);}
     @PutMapping("/holidays") public ResponseEntity<Void> close(@RequestBody ClosedDay d){service.close(d.date(),d.region(),d.label());return ResponseEntity.noContent().build();}
     @GetMapping("/excel/{view}") public ResponseEntity<byte[]> download(@PathVariable String view,@RequestParam int year,
             @RequestParam(defaultValue="1") int month,@RequestParam(required=false) LocalDate week,
