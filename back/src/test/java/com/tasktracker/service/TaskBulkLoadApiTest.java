@@ -29,6 +29,8 @@ class TaskBulkLoadApiTest extends com.tasktracker.security.AuthTestSupport {
   try(var book=new XSSFWorkbook(new ByteArrayInputStream(template))) {
    var sheet=book.getSheet("Tareas");
    assertFalse(sheet.getDataValidations().isEmpty());
+   assertEquals("Proyecto (obligatorio)",sheet.getRow(0).getCell(0).getStringCellValue());
+   assertEquals("Inicio (opcional)",sheet.getRow(0).getCell(6).getStringCellValue());
    String[][] rows={
     {"Carga Masiva","Hija","Principal","ana perez","Nadie","","01/03/2027","05/03/2027","Alta","",""},
     {"Carga Masiva","Principal","","","","","","","","Completada","Detalle"},

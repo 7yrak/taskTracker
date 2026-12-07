@@ -30,6 +30,8 @@ import java.util.*;
 public class TaskBulkLoadService {
     static final int MAX_ROWS = 500;
     private static final String SHEET = "Tareas";
+    /** Las primeras columnas son las obligatorias. */
+    private static final int REQUIRED_COLUMNS = 2;
     private static final String[] HEADERS = {"Proyecto", "Tarea", "Subtarea de", "Responsable 1", "Responsable 2",
         "Responsable 3", "Inicio", "Término", "Prioridad", "Estado", "Descripción"};
     private static final int[] WIDTHS = {28, 40, 30, 26, 26, 26, 14, 14, 14, 16, 50};
@@ -54,13 +56,15 @@ public class TaskBulkLoadService {
         try (var book = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
             var sheet = book.createSheet(SHEET);
             var header = sheet.createRow(0);
-            var headerStyle = ExcelReportStyle.cell(book, "0369A1", true);
+            var requiredStyle = ExcelReportStyle.cell(book, "B91C1C", true);
+            var optionalStyle = ExcelReportStyle.cell(book, "0369A1", true);
             var dateStyle = book.createCellStyle();
             dateStyle.setDataFormat(book.createDataFormat().getFormat("dd/mm/yyyy"));
             for (int c = 0; c < HEADERS.length; c++) {
                 var cell = header.createCell(c);
-                cell.setCellValue(HEADERS[c]);
-                cell.setCellStyle(headerStyle);
+                boolean required = c < REQUIRED_COLUMNS;
+                cell.setCellValue(HEADERS[c] + (required ? " (obligatorio)" : " (opcional)"));
+                cell.setCellStyle(required ? requiredStyle : optionalStyle);
                 sheet.setColumnWidth(c, WIDTHS[c] * 256);
             }
             sheet.setDefaultColumnStyle(6, dateStyle);
@@ -78,7 +82,7 @@ public class TaskBulkLoadService {
             var help = book.createSheet("Ayuda");
             String[] notes = {
                 "Escribe una tarea por fila en la hoja Tareas y vuelve a cargar este archivo.",
-                "Obligatorios: Proyecto y Tarea.",
+                "Encabezado rojo = obligatorio (Proyecto y Tarea). Encabezado azul = opcional.",
                 "Subtarea de: nombre de la tarea principal (de esta planilla o ya creada en el mismo proyecto).",
                 "Fechas: día/mes/año, por ejemplo 15/03/2027.",
                 "Sin prioridad queda Media; sin estado queda Pendiente.",
@@ -266,7 +270,8 @@ public class TaskBulkLoadService {
             var format = new DataFormatter();
             var header = sheet.getRow(0);
             for (int c = 0; c < HEADERS.length; c++) {
-                String found = header == null ? "" : format.formatCellValue(header.getCell(c)).trim();
+                String found = header == null ? "" : format.formatCellValue(header.getCell(c))
+                    .replaceAll("[(](obligatorio|opcional)[)]", "").trim();
                 if (!key(found).equals(key(HEADERS[c])))
                     throw new IllegalArgumentException("El archivo no es la plantilla: falta la columna «" + HEADERS[c] + "».");
             }
