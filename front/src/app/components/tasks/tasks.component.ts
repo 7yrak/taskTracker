@@ -21,7 +21,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CdkDragDrop, moveItemInArray, transferArrayItem, CdkDropList, CdkDrag, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { ReportPdf } from '../../shared/report-pdf';
-import { TaskService, ImportResult } from '../../services/task.service';
+import { TaskService } from '../../services/task.service';
+import { TaskImportDialogComponent } from '../shared/task-import-dialog/task-import-dialog.component';
 import { TaskFilterService, TaskViewPreset, PersistedSortState, defaultStatusFilter } from '../../services/task-filter.service';
 import { ProjectService } from '../../services/project.service';
 import { MemberService } from '../../services/member.service';
@@ -164,7 +165,6 @@ export class TasksComponent implements AfterViewInit {
       },
     });
   }
-  @ViewChild('fileInput')  fileInputRef!: ElementRef<HTMLInputElement>;
   @ViewChildren('titleInput') titleInputRefs!: QueryList<ElementRef<HTMLInputElement>>;
 
   private taskService    = inject(TaskService);
@@ -1387,117 +1387,9 @@ export class TasksComponent implements AfterViewInit {
     report.finish().save(`tasktracker_tareas_${today}.pdf`);
   }
 
-  exportTasks() {
-    // Export ALL tasks for backup purposes, not just the visible ones.
-    const tasksToExport = this.allTasks;
-
-    if (tasksToExport.length === 0) {
-      this.openInfoSnack('No hay tareas para exportar', 'warning');
-      return;
-    }
-
-    // Create maps for quick lookup of project names and member emails
-    const projectMap = new Map<number, string>(this.projects().map(p => [p.id, p.name]));
-    const memberMap = new Map<number, string>();
-    this.members().forEach(m => {
-      if (m.email) { // Ensure email exists
-        memberMap.set(m.id, m.email);
-      }
-    });
-
-    // Headers that match the import template format
-    const headers = [
-      'ID', 'Parent_ID', 'Title', 'Description', 'Project',
-      'Assignees (emails)', 'Status', 'Priority', 'Start_Date',
-      'Due_Date', 'Progress_Actual'
-    ];
-
-    const rows = tasksToExport.map(task => {
-      const escapeCsv = (val: string | number | null | undefined) => {
-        const str = String(val ?? '');
-        // Si el string contiene el separador (|), una comilla, o un salto de línea, lo encerramos entre comillas.
-        if (/[|\",\n\r]/.test(str)) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
-
-      const id = task.id;
-      const parentId = task.parentId ?? '';
-      const title = escapeCsv(task.title);
-      const description = escapeCsv(task.description);
-      const project = escapeCsv(task.projectId ? projectMap.get(task.projectId) : '');
-      const assignees = escapeCsv(task.assigneeIds?.map(id => memberMap.get(id)).filter(Boolean).join(';') ?? '');
-      const status = task.status;
-      const priority = task.priority;
-      const startDate = task.startDate ?? '';
-      const dueDate = task.dueDate ?? '';
-      const progressActual = task.progressActual ?? 0;
-
-      return [id, parentId, title, description, project, assignees, status, priority, startDate, dueDate, progressActual].join('|');
-    });
-
-    const csvContent = '\uFEFF' + [headers.join('|'), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const today = this.formatLocalDate(new Date());
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tasktracker_tasks_backup_${today}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    this.openInfoSnack(`Exportando ${tasksToExport.length} tareas para respaldo...`, 'info');
+  openBulkLoad() {
+    this.dialog.open(TaskImportDialogComponent, { width: '1000px', maxWidth: '96vw' })
+      .afterClosed()
+      .subscribe((created) => { if (created) this.refresh$.next(); });
   }
-
-  // ── Excel ─────────────────────────────────────────────────────────────────
-
-  downloadTemplate() {
-    this.taskService.downloadTemplate().subscribe(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'plantilla_tareas.csv'; a.click();
-      URL.revokeObjectURL(url);
-    });
-  }
-
-  triggerImport() { this.fileInputRef.nativeElement.click(); }
-
-  onFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file  = input.files?.[0];
-    if (!file) return;
-    input.value = '';
-
-    this.taskService.importExcel(file).subscribe({
-      next: (result: ImportResult) => {
-        this.refresh$.next();
-        const msg = `${result.imported} tarea(s) importada(s)` +
-          (result.skipped ? `, ${result.skipped} omitida(s)` : '');
-        this.openInfoSnack(msg, 'success');
-        if (result.warnings.length > 0) {
-          this.dialog.open(ImportWarningsDialogComponent, { width: '520px', data: result.warnings });
-        }
-      },
-      error: (e) => this.openInfoSnack(e.error?.message || 'Error al importar', 'error')
-    });
-  }
-}
-
-@Component({
-  selector: 'app-import-warnings-dialog',
-  imports: [MatDialogModule, MatButtonModule],
-  template: `
-    <h2 mat-dialog-title>Advertencias de importación</h2>
-    <mat-dialog-content>
-      <ul style="margin:0;padding-left:18px;line-height:1.8">
-        @for (w of data; track w) { <li style="font-size:13px;color:#475569">{{ w }}</li> }
-      </ul>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-flat-button color="primary" mat-dialog-close>Entendido</button>
-    </mat-dialog-actions>
-  `
-})
-export class ImportWarningsDialogComponent {
-  data: string[] = inject(MAT_DIALOG_DATA);
 }

@@ -1,0 +1,14 @@
+.hint { color: var(--text-secondary); }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.error { color: var(--red-text); }
+.warning { color: var(--amber-text); }
+.preview { max-height: 46vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
+th, td { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+th { position: sticky; top: 0; background: var(--bg-surface); }
+.task { min-width: 220px; }
+small { display: block; }
+small:not([class]) { color: var(--text-secondary); }
+tr.bad { background: var(--red-soft); }
+.nowrap { white-space: nowrap; }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }

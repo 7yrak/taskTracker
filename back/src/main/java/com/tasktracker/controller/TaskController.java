@@ -8,7 +8,7 @@ import com.tasktracker.dto.TaskRequest;
 import com.tasktracker.dto.TaskViewExportRow;
 import com.tasktracker.model.TaskPriority;
 import com.tasktracker.model.TaskStatus;
-import com.tasktracker.service.TaskImportService;
+import com.tasktracker.service.TaskBulkLoadService;
 import com.tasktracker.service.TaskService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +33,7 @@ public class TaskController {
 
     private final com.tasktracker.service.RowHierarchyService hierarchy;
     private final TaskService taskService;
-    private final TaskImportService taskImportService;
+    private final TaskBulkLoadService bulkLoad;
     private final com.tasktracker.service.TaskViewExcelService taskViewExcel;
 
     @PatchMapping("/bulk")
@@ -145,30 +145,22 @@ public class TaskController {
         taskService.deleteAll();
     }
 
-    @PostMapping("/import")
-    public ResponseEntity<TaskImportResult> importExcel(
-            @RequestParam("file") MultipartFile file) throws IOException {
-        return ResponseEntity.ok(taskImportService.importFromExcel(file));
+    @PostMapping(value = "/import/preview", consumes = "multipart/form-data")
+    public List<com.tasktracker.service.TaskBulkLoadService.Row> importPreview(@RequestParam("file") MultipartFile file) {
+        return bulkLoad.preview(file);
+    }
+
+    @PostMapping(value = "/import/apply", consumes = "multipart/form-data")
+    public TaskImportResult importApply(@RequestParam("file") MultipartFile file,
+            @RequestParam("lines") List<Integer> lines) {
+        return bulkLoad.apply(file, lines);
     }
 
     @GetMapping("/import/template")
     public ResponseEntity<byte[]> downloadTemplate() throws IOException {
-        byte[] bytes = taskImportService.generateTemplate();
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=\"plantilla_tareas.csv\"")
-            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-            .body(bytes);
-    }
-
-    @GetMapping("/export")
-    public ResponseEntity<byte[]> exportExcel() throws IOException {
-        byte[] bytes = taskImportService.exportToCsv();
-        String filename = "tareas_" + java.time.LocalDate.now() + ".csv";
-        return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=\"" + filename + "\"")
-            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-            .body(bytes);
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"plantilla-tareas.xlsx\"")
+            .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(bulkLoad.template());
     }
 }

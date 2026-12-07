@@ -2,14 +2,9 @@
   <div class="page-header">
     <h1 class="page-title">Tareas</h1>
     <span class="spacer"></span>
-    <input #fileInput type="file" accept=".csv" style="display:none" (change)="onFileSelected($event)" />
     <!--button mat-stroked-button color="warn" (click)="confirmDeleteAll()" style="margin-right:8px"
             matTooltip="Elimina TODAS las tareas del sistema">
       <mat-icon>delete_sweep</mat-icon> Borrar todo
-    </button-->
-    <!--button mat-stroked-button (click)="exportTasks()" style="margin-right:8px"
-            matTooltip="Exporta un respaldo de TODAS las tareas en formato CSV, compatible con la importación.">
-      <mat-icon>file_download</mat-icon> Exportar Respaldo
     </button-->
     <button mat-stroked-button (click)="exportView()" [disabled]="exportingExcel" style="margin-right:8px"
             matTooltip="Descarga la vista actual en Excel, con formato, filtros y fechas.">
@@ -19,10 +14,10 @@
             matTooltip="Exporta la vista actual de la tabla a un archivo PDF.">
       <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
     </button>
-    <!--button mat-stroked-button color="primary" (click)="triggerImport()" style="margin-right:8px"
-            matTooltip="Importa un respaldo de tareas desde un archivo CSV.">
-      <mat-icon>upload_file</mat-icon> Importar Respaldo
-    </button-->
+    <button mat-stroked-button (click)="openBulkLoad()" style="margin-right:8px"
+            matTooltip="Crea varias tareas a la vez desde una plantilla Excel.">
+      <mat-icon>playlist_add</mat-icon> Carga masiva
+    </button>
     <mat-button-toggle-group [ngModel]="viewMode" (ngModelChange)="setViewMode($event)" style="margin-right:8px">
       <mat-button-toggle value="table" matTooltip="Vista de Tabla"><mat-icon>table_rows</mat-icon></mat-button-toggle>
       <mat-button-toggle value="kanban" matTooltip="Vista de Tablero Kanban"><mat-icon>view_column</mat-icon></mat-button-toggle>

@@ -1,0 +1,51 @@
+<h2 mat-dialog-title>Carga masiva de tareas</h2>
+<mat-dialog-content>
+  @if (result) {
+    <p role="status"><strong>{{ result.imported }} tarea(s) creada(s)</strong>@if (result.skipped) {, {{ result.skipped }} sin crear}.</p>
+    @for (w of result.warnings; track w) { <p class="warning">{{ w }}</p> }
+  } @else {
+    <p class="hint">Descarga la plantilla, escribe una tarea por fila y cárgala. Antes de crear nada podrás revisarla.</p>
+    <div class="steps">
+      <button mat-stroked-button (click)="download()" [disabled]="busy"><mat-icon>download</mat-icon> Descargar plantilla</button>
+      <input #picker type="file" accept=".xlsx" hidden (change)="load($event)" />
+      <button mat-stroked-button (click)="picker.click()" [disabled]="busy"><mat-icon>upload</mat-icon> Cargar plantilla</button>
+      @if (fileName) { <span class="hint">{{ fileName }}</span> }
+    </div>
+    @if (busy) { <p role="status">Procesando…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (rows.length) {
+      <p><strong>{{ chosen.size }} de {{ rows.length }}</strong> se van a crear@if (invalid) { · <span class="error">{{ invalid }} con errores</span>}</p>
+      <div class="preview">
+        <table>
+          <thead><tr><th></th><th>Fila</th><th>Tarea</th><th>Proyecto</th><th>Responsables</th><th>Fechas</th><th>Prioridad</th><th>Estado</th></tr></thead>
+          <tbody>
+            @for (r of rows; track r.line) {
+              <tr [class.bad]="r.errors.length">
+                <td><input type="checkbox" [checked]="chosen.has(r.line)" [disabled]="busy || !!r.errors.length"
+                    (change)="toggle(r.line)" [attr.aria-label]="'Crear fila ' + r.line" /></td>
+                <td>{{ r.line }}</td>
+                <td class="task">
+                  {{ r.title }}
+                  @if (r.parent) { <small>Subtarea de {{ r.parent }}</small> }
+                  @for (e of r.errors; track e) { <small class="error">{{ e }}</small> }
+                  @for (w of r.warnings; track w) { <small class="warning">{{ w }}</small> }
+                </td>
+                <td>{{ r.project }}</td>
+                <td>{{ r.assignees.join(', ') || '—' }}</td>
+                <td class="nowrap">{{ r.startDate ? (r.startDate | date: 'dd/MM/yy') : '—' }} a {{ r.dueDate ? (r.dueDate | date: 'dd/MM/yy') : '—' }}</td>
+                <td>{{ r.priority }}</td>
+                <td>{{ r.status }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button (click)="close()" [disabled]="busy">{{ result ? 'Cerrar' : 'Cancelar' }}</button>
+  @if (!result) {
+    <button mat-flat-button (click)="create()" [disabled]="busy || !chosen.size">Crear {{ chosen.size || '' }} tareas</button>
+  }
+</mat-dialog-actions>

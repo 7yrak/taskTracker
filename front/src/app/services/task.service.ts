@@ -4,6 +4,21 @@ import { Observable } from 'rxjs';
 import { Task, TaskCommentRequest, TaskRequest } from '../models/task.model';
 import { API_BASE_URL } from '../config/api.config';
 
+export interface ImportRow {
+  line: number;
+  project: string;
+  title: string;
+  parent: string;
+  assignees: string[];
+  startDate: string | null;
+  dueDate: string | null;
+  priority: string;
+  status: string;
+  duplicate: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
 export interface ImportResult {
   imported: number;
   skipped: number;
@@ -67,18 +82,21 @@ export class TaskService {
     return this.http.delete<void>(this.base);
   }
 
-  importExcel(file: File): Observable<ImportResult> {
+  previewImport(file: File): Observable<ImportRow[]> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<ImportResult>(`${this.base}/import`, form);
+    return this.http.post<ImportRow[]>(`${this.base}/import/preview`, form);
+  }
+
+  applyImport(file: File, lines: number[]): Observable<ImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('lines', lines.join(','));
+    return this.http.post<ImportResult>(`${this.base}/import/apply`, form);
   }
 
   downloadTemplate(): Observable<Blob> {
     return this.http.get(`${this.base}/import/template`, { responseType: 'blob' });
-  }
-
-  exportExcel(): Observable<Blob> {
-    return this.http.get(`${this.base}/export`, { responseType: 'blob' });
   }
 
   exportView(rows: { id: number; level: number }[]): Observable<Blob> {
