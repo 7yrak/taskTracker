@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties={
  "spring.datasource.url=jdbc:h2:mem:kova-security;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -101,5 +102,50 @@ class KovaSecurityTest {
   mvc.perform(get("/oauth2/authorization/kova")).andExpect(status().is3xxRedirection())
     .andExpect(header().string("Location",org.hamcrest.Matchers.containsString("code_challenge=")))
     .andExpect(header().string("Location",org.hamcrest.Matchers.containsString("code_challenge_method=S256")));
+ }
+
+ @Test void memberCannotRunMassOrIrreversibleOperations() throws Exception {
+  role="MEMBER";
+  var denied=List.of(
+    post("/api/tasks/bulk-delete").contentType("application/json").content("[1]"),
+    post(java.net.URI.create("/api/tasks/bulk%2Ddelete")).contentType("application/json").content("[1]"),
+    delete("/api/tasks"),
+    delete("/api/projects/1"),
+    post("/api/members").contentType("application/json").content("{}"),
+    put("/api/members/1").contentType("application/json").content("{}"),
+    post("/api/members/1/deactivate"),
+    delete("/api/members/1"),
+    multipart("/api/tasks/import/apply").file("file",new byte[]{1}).param("lines","1"),
+    multipart("/api/overtime/import/excel").file("file",new byte[]{1}));
+  for(var request:denied)
+   mvc.perform(request.with(signedIn(ORG)).with(csrf())).andExpect(status().isForbidden())
+     .andExpect(header().string("X-TaskTracker-Denied","role"))
+     .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("rol")));
+ }
+ @Test void memberKeepsDayToDayWork() throws Exception {
+  role="MEMBER";
+  mvc.perform(post("/api/projects").with(signedIn(ORG)).with(csrf())
+    .contentType("application/json").content("{\"name\":\"Del miembro\"}")).andExpect(status().is2xxSuccessful());
+  mvc.perform(get("/api/members").with(signedIn(ORG))).andExpect(status().isOk());
+  mvc.perform(post("/api/tasks/import/preview").with(signedIn(ORG)).with(csrf()))
+    .andExpect(header().doesNotExist("X-TaskTracker-Denied"));
+ }
+ @Test void ownerAndAdminReachTheMassOperations() throws Exception {
+  for(String r:List.of("OWNER","ADMIN")) {
+   role=r;
+   // Llega al servicio: la lista vacía se rechaza por validación, no por permisos.
+   mvc.perform(post("/api/tasks/bulk-delete").with(signedIn(ORG)).with(csrf())
+     .contentType("application/json").content("[]")).andExpect(status().isBadRequest())
+     .andExpect(header().doesNotExist("X-TaskTracker-Denied"));
+  }
+ }
+ @Test void adminOnlyRulesLeaveReadsAndSingleEditsOpen() {
+  assertFalse(KovaSecurity.GrantFilter.adminOnly("GET","/api/members"));
+  assertFalse(KovaSecurity.GrantFilter.adminOnly("DELETE","/api/tasks/5"));
+  assertFalse(KovaSecurity.GrantFilter.adminOnly("PATCH","/api/tasks/bulk"));
+  assertFalse(KovaSecurity.GrantFilter.adminOnly("DELETE","/api/projects/1/members/2"));
+  assertFalse(KovaSecurity.GrantFilter.adminOnly("POST","/api/tasks/import/preview"));
+  assertTrue(KovaSecurity.GrantFilter.adminOnly("DELETE","/api/tasks/"));
+  assertTrue(KovaSecurity.GrantFilter.adminOnly("PATCH","/api/members/1"));
  }
 }

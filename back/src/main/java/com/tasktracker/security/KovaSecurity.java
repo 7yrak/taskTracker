@@ -93,6 +93,7 @@ public class KovaSecurity {
                 if(!Set.of("GET","HEAD","OPTIONS").contains(r.getMethod()) && role.equals("VIEWER")) {
                     s.setStatus(403);return;
                 }
+                if(role.equals("MEMBER") && adminOnly(r.getMethod(),path(r))) {denyByRole(s);return;}
                 r.setAttribute("kova.grant",grant);
             } catch(org.springframework.web.client.HttpClientErrorException e) {
                 clear(r,token);s.setStatus(403);return;
@@ -101,6 +102,33 @@ public class KovaSecurity {
                 s.setStatus(503);return;
             }
             chain.doFilter(r,s);
+        }
+        /**
+         * Operaciones masivas, irreversibles o de administración del equipo: solo OWNER y ADMIN.
+         * MEMBER sigue creando, editando y borrando tareas una a una, y puede editar varias a la vez.
+         */
+        static boolean adminOnly(String method,String path) {
+            if(Set.of("GET","HEAD","OPTIONS").contains(method)) return false;
+            if(path.endsWith("/") && path.length()>1) path=path.substring(0,path.length()-1);
+            return switch(method) {
+                case "DELETE" -> path.equals("/api/tasks") || path.matches("/api/projects/[^/]+") || path.startsWith("/api/members");
+                case "POST" -> path.equals("/api/tasks/bulk-delete") || path.equals("/api/tasks/import/apply")
+                    || path.equals("/api/overtime/import/excel") || path.startsWith("/api/members");
+                default -> path.startsWith("/api/members");
+            };
+        }
+        static final String DENIED_HEADER="X-TaskTracker-Denied";
+        private static void denyByRole(HttpServletResponse s) throws IOException {
+            // Marca el rechazo como de permisos: la sesión sigue válida y la interfaz no debe cerrarla.
+            s.setStatus(403);
+            s.setHeader(DENIED_HEADER,"role");
+            s.setContentType("application/json;charset=UTF-8");
+            s.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":"
+                +"\"Tu rol en KOVA no permite esta acción. Pídesela a un administrador de la organización.\"}");
+        }
+        /** Ruta decodificada, igual a la que usa Spring MVC para elegir el controlador (evita %2D y similares). */
+        private static String path(HttpServletRequest r) {
+            return org.springframework.web.util.UrlPathHelper.defaultInstance.getPathWithinApplication(r);
         }
         private void clear(HttpServletRequest r,OAuth2AuthenticationToken token) {
             clients.removeAuthorizedClient(token.getAuthorizedClientRegistrationId(),token.getName());
