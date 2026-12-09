@@ -42,13 +42,19 @@ public class CatalogService {
         "REMINDER_STATUS",List.of("reminders.status"),"ABSENCE_TYPE",List.of("capacity_absence.kind"),"ROLE",List.of("team_members.role"));
 
     private final JdbcTemplate db;
-    public CatalogService(JdbcTemplate db){this.db=db;}
+    private final boolean kova;
+    @org.springframework.beans.factory.annotation.Autowired
+    public CatalogService(JdbcTemplate db,org.springframework.core.env.Environment env){
+        this(db,env.acceptsProfiles(org.springframework.core.env.Profiles.of("kova")));
+    }
+    CatalogService(JdbcTemplate db,boolean kova){this.db=db;this.kova=kova;}
 
     /** Quita las restricciones antiguas. Si el usuario de la aplicación no es dueño de la tabla, queda como está y
      * Configuración avisa al intentar agregar (ver docs/catalogos.md). */
     @EventListener(ApplicationReadyEvent.class)
     public void start(){
-        for(var list:CHECKS.values())for(String check:list){
+        // Las instancias KOVA no tienen mantenedores: sus bases no reciben cambios de esquema desde aquí.
+        if(!kova)for(var list:CHECKS.values())for(String check:list){
             String table=check.substring(0,check.indexOf('_'));
             try{db.execute("ALTER TABLE IF EXISTS "+table+" DROP CONSTRAINT IF EXISTS "+check);}
             catch(org.springframework.dao.DataAccessException e){
