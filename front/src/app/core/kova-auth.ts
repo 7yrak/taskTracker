@@ -31,6 +31,15 @@ export class KovaAuth {
   }
 }
 
+/**
+ * 401 o 403 de acceso (permiso revocado, otra organización) cierran la sesión. Un 403 marcado como rechazo
+ * por rol solo impide esa acción: la persona sigue dentro y ve el mensaje del servidor.
+ */
+export function endsKovaSession(status: number, denied: string | null | undefined): boolean {
+  if (status === 401) return true;
+  return status === 403 && denied !== 'role';
+}
+
 export const kovaGuard: CanActivateFn = () => {
   const auth = inject(KovaAuth);
   const router = inject(Router);
@@ -50,7 +59,7 @@ export const kovaInterceptor: HttpInterceptorFn = (request, next) => {
         switchMap(csrf => next(request.clone({ setHeaders: { [csrf.headerName]: csrf.token } }))),
       );
   return submit.pipe(catchError((error: HttpErrorResponse) => {
-    if (error.status === 401 || error.status === 403) {
+    if (endsKovaSession(error.status, error.headers?.get('X-TaskTracker-Denied'))) {
       auth.account.set(null);
       void router.navigate(['/acceso'], { queryParams: { estado: 'denegado' } });
     }
