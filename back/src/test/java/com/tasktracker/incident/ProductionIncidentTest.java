@@ -123,4 +123,29 @@ class ProductionIncidentTest extends AuthTestSupport {
         var error = assertThrows(ResponseStatusException.class, () -> service.preview(new ByteArrayInputStream("x".getBytes())));
         assertEquals(400, error.getStatusCode().value());
     }
+
+    @Test void bulkEditChangesAllOrNothing() throws Exception {
+        load(excel(new String[]{"1", "Open", "Ana"}, new String[]{"2", "Open", "Ana"}));
+        var edit = new ProductionIncidentService.Edit("Closed", 1, null, "Masivo", null);
+        assertEquals(2, service.editAll(new ProductionIncidentService.Bulk(List.of("1", "2", "2"), edit)));
+        assertEquals("Closed", saved("1").row().status());
+        assertEquals(1, saved("2").row().priority());
+        assertEquals("Masivo", saved("2").lastComment());
+
+        var bad = new ProductionIncidentService.Edit("Open", null, null, null, null);
+        assertThrows(ResponseStatusException.class, () -> service.editAll(new ProductionIncidentService.Bulk(List.of("1", "99"), bad)));
+        assertEquals("Closed", saved("1").row().status(), "un número inexistente no deja cambios a medias");
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+            () -> service.editAll(new ProductionIncidentService.Bulk(List.of(), bad))).getStatusCode().value());
+    }
+
+    @Test void deleteRemovesIncidentsAndHistory() throws Exception {
+        load(excel(new String[]{"1", "Open", "Ana"}, new String[]{"2", "Open", "Ana"}, new String[]{"3", "Open", "Ana"}));
+        service.edit("1", new ProductionIncidentService.Edit("Closed", null, null, "x", null));
+        assertEquals(2, service.delete(List.of("1", "2")));
+        assertEquals(List.of("3"), service.list().stream().map(i -> i.row().number()).toList());
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM prod_incident_log WHERE number IN ('1','2')", Integer.class));
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> service.delete(List.of("3", "1"))).getStatusCode().value());
+        assertEquals(1, service.list().size(), "todo o nada");
+    }
 }

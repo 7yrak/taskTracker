@@ -40,6 +40,8 @@ public class ProductionIncidentService {
     public record Result(int created, int updated, int closed) {}
     /** memberId enlaza a una persona de Equipo; assignee deja un texto libre (vacío = sin responsable). */
     public record Edit(String status, Integer priority, String assignee, String comment, Long memberId) {}
+    /** Cambio o eliminación sobre varios incidentes a la vez; edit se aplica igual a cada uno. */
+    public record Bulk(List<String> numbers, Edit edit) {}
     private record Member(long id, String name, boolean active) {}
 
     private static final Set<String> DONE = Set.of("restored", "closed");
@@ -118,6 +120,37 @@ public class ProductionIncidentService {
         if (!assignee.equals(c.assignee())) note(number, "Responsable: " + text(c.assignee()) + " → " + text(assignee), false);
         String comment = clean(edit.comment(), 2500);
         if (!comment.isEmpty()) note(number, comment, true);
+    }
+
+    private static final int BULK_MAX = 500;
+
+    private static List<String> numbers(List<String> requested) {
+        List<String> numbers = requested == null ? List.of() : requested.stream().filter(Objects::nonNull).distinct().toList();
+        if (numbers.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay incidentes seleccionados.");
+        if (numbers.size() > BULK_MAX) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Máximo " + BULK_MAX + " incidentes por operación.");
+        return numbers;
+    }
+
+    /** Todo o nada: si algún incidente no existe o el cambio es inválido, no se modifica ninguno. */
+    @Transactional
+    public int editAll(Bulk request) {
+        if (request.edit() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay cambios que aplicar.");
+        List<String> numbers = numbers(request.numbers());
+        for (String number : numbers) edit(number, request.edit());
+        return numbers.size();
+    }
+
+    /** El historial se elimina con el incidente (ON DELETE CASCADE). Una nueva carga de planilla puede volver a crearlo. */
+    @Transactional
+    public int delete(List<String> requested) {
+        List<String> numbers = numbers(requested);
+        Set<String> existing = stored().keySet();
+        if (!existing.containsAll(numbers)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Algún incidente seleccionado ya no existe.");
+        for (String number : numbers) {
+            db.update("DELETE FROM prod_incident_log WHERE number=?", number);
+            db.update("DELETE FROM prod_incident WHERE number=?", number);
+        }
+        return numbers.size();
     }
 
     private List<Member> members() {
