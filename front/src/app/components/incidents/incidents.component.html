@@ -162,7 +162,10 @@
                 </select>
               </td>
               <td class="date">{{ i.row.openedAt | date: 'dd-MM-yy HH:mm' }}</td>
-              <td class="date" [class.overdue]="overdue(i.row)">{{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}<small>{{ remaining(i.row) }}</small></td>
+              <td class="date" [class.overdue]="overdue(i.row)">
+                @if (remaining(i.row)) {
+                  <span class="schedule-mark" aria-hidden="true" [class.late]="overdue(i.row)"></span>
+                } {{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}<small>{{ remaining(i.row) }}</small></td>
             </tr>
             @if (selected() === i.row.number) {
               <tr class="detail">

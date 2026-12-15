@@ -48,14 +48,15 @@ const PROJECT_COLORS = [
           <label class="color-label">Color del proyecto</label>
           <div class="color-grid">
             @for (color of colors; track color) {
-              <div class="color-swatch"
+              <button type="button" class="color-swatch"
+                   [attr.aria-label]="color" [attr.aria-pressed]="form.get('color')?.value === color"
                    [style.background-color]="color"
                    [class.selected]="form.get('color')?.value === color"
                    (click)="form.get('color')?.setValue(color)">
                 @if (form.get('color')?.value === color) {
                   <span class="check">✓</span>
                 }
-              </div>
+              </button>
             }
           </div>
         </div>
@@ -75,12 +76,12 @@ const PROJECT_COLORS = [
     .color-section { margin-top: 4px; }
     .color-grid { display: flex; flex-wrap: wrap; gap: 10px; }
     .color-swatch {
-      width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+      width: 44px; height: 44px; border: var(--border-width) solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: transform 0.1s;
       &:hover { transform: scale(1.15); }
       &.selected { outline: 3px solid var(--signal); transform: scale(1.15); }
-      .check { color: var(--text-on-dark); font-weight: bold; font-size: 14px; }
+      .check { color: var(--text-primary); background: var(--bg-card); padding: 2px 5px; font-weight: bold; font-size: 14px; }
     }
   `]
 })

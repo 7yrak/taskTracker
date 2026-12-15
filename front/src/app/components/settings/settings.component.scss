@@ -4,14 +4,14 @@ nav { display: flex; flex-direction: column; gap: 4px; }
 .group { margin: 12px 0 4px; font-size: .75rem; text-transform: uppercase; color: var(--text-secondary); }
 nav button { text-align: left; border-color: transparent; background: transparent; }
 nav button.selected { background: var(--accent); color: var(--on-accent); }
-.panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+.panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; }
 h2 { margin: 0 0 4px; }
 .hint { color: var(--text-secondary); margin-top: 0; }
-.error, .notice { padding: 10px; border-radius: 7px; background: #fff1d6; color: #55290c; }
-.notice { background: #e8f4ff; color: #17335b; }
+.error, .notice { padding: 10px; border-radius: var(--radius-sm); background: var(--red-soft); color: var(--red-text); }
+.notice { background: var(--blue-soft); color: var(--blue-text); }
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 7px; text-align: left; border-bottom: 1px solid var(--border); }
+th, td { padding: 3px 7px; text-align: left; border-bottom: 1px solid var(--border); }
 input[type=color] { width: 46px; height: 36px; padding: 3px; }
 input[type=checkbox] { width: 18px; height: 18px; }
 .letter { width: 52px; text-transform: uppercase; text-align: center; }
@@ -23,3 +23,16 @@ input[type=checkbox] { width: 18px; height: 18px; }
 .add { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 14px 0; }
 .add label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
 @media (max-width: 750px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.group { font-weight: 600; letter-spacing: .06em; }
+nav button.selected { border-inline-start: 4px solid var(--signal); }
+thead { background: var(--bg-surface); color: var(--text-secondary); }
+@media (max-width: 750px) {
+  .settings { padding: 12px; }
+  nav { flex-direction: row; overflow-x: auto; }
+  nav button { flex: none; }
+  .group { position: absolute; clip-path: inset(50%); }
+  .panel { min-width: 0; padding: 14px; }
+  .add label { min-width: 0; }
+  .table-wrap .name { min-inline-size: 180px; }
+}

@@ -58,7 +58,7 @@ export interface MemberOffboardData {
     ul { margin: 0 0 16px; padding-left: 18px; max-height: 180px; overflow: auto; }
     li small { color: var(--text-secondary); margin-left: 6px; }
     mat-form-field { width: 100%; margin-bottom: 8px; }
-    .note { background: var(--blue-soft); border-left: 4px solid var(--blue); border-radius: 6px; padding: 8px 12px; }
+    .note { background: var(--blue-soft); border-left: 4px solid var(--blue); border-radius: var(--radius-sm); padding: 8px 12px; }
   `]
 })
 export class MemberOffboardDialogComponent {

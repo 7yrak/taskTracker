@@ -52,7 +52,7 @@
     padding: 6px 10px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   strong {
     color: var(--accent);
@@ -65,7 +65,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
 }
 .overtime-table {
@@ -73,6 +73,7 @@
   --mat-table-row-item-label-text-color: var(--text-primary);
   --mat-table-header-headline-color: var(--text-primary);
   --mat-table-header-container-height: 44px;
+  --mat-table-row-item-container-height: var(--row-height);
   width: 100%;
   min-width: 850px;
   @include shared.cells;
@@ -86,21 +87,21 @@
     background: var(--bg-card);
     color: var(--text-primary);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     padding: 6px;
   }
   .mat-column-topic {
     width: 35%;
   }
   .mat-column-actions {
-    width: 100px;
+    width: 152px;
   }
   .mat-column-select {
     width: 44px;
     input {
-      width: 16px;
-      min-width: 0;
-      height: 16px;
+      width: 44px;
+      min-width: 44px;
+      height: 44px;
       accent-color: var(--accent);
       cursor: pointer;
     }
@@ -127,7 +128,7 @@
   background: var(--bg-card);
   color: var(--text-primary);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 24px;
   width: 600px;
   max-width: 100%;
@@ -217,13 +218,13 @@ mat-select {
   padding: 8px 12px;
   background: var(--accent-dim);
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .status-chip {
   display: inline-block;
   white-space: nowrap;
   padding: 4px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-surface-2);
   &.sent {
@@ -242,4 +243,20 @@ mat-select {
   gap: 12px;
   margin-bottom: 16px;
   h2 { margin: 0; }
+}
+
+.modal-header { border-bottom: var(--border-width) solid var(--border); padding-bottom: 12px; }
+.table-wrapper { border: var(--border-width) solid var(--border); border-radius: var(--radius-md); }
+@media (max-width: 600px) {
+  :host, .page-container { overflow-y: auto; }
+  .table-wrapper { flex: none; min-height: 200px; }
+  .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .header-actions button { padding-inline: 6px; }
+}
+
+.overtime-table {
+  td.mat-mdc-cell { padding-block: 3px; }
+  .action-btns { display: flex; flex-wrap: nowrap; gap: 4px; }
+  .action-btns .action-btn { width: 44px !important; height: 44px !important; }
+  .mat-column-select input { display: block; margin: 0; }
 }

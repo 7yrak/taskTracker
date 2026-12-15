@@ -85,8 +85,9 @@
   }
 
   &.active-link {
-    background: var(--signal);
-    color: var(--on-signal);
+    background: var(--bg-surface-2);
+    border-bottom: 3px solid var(--signal);
+    color: var(--text-primary);
     font-weight: 600;
 
     mat-icon {
@@ -209,3 +210,5 @@
     padding: 0 6px 0 5px;
   }
 }
+
+.avatar::before { content: attr(data-initial); }

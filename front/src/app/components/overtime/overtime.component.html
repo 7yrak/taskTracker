@@ -223,7 +223,7 @@
                 <button
                   mat-icon-button
                   class="action-btn"
-                  matTooltip="Guardar"
+                  matTooltip="Guardar" aria-label="Guardar"
                   [disabled]="busy || !valid"
                   (click)="save()"
                 >
@@ -231,7 +231,7 @@
                 ><button
                   mat-icon-button
                   class="action-btn"
-                  matTooltip="Cancelar"
+                  matTooltip="Cancelar" aria-label="Cancelar"
                   [disabled]="busy"
                   (click)="cancel()"
                 >
@@ -241,7 +241,7 @@
                 <button
                   mat-icon-button
                   class="action-btn"
-                  matTooltip="Editar en tabla"
+                  matTooltip="Editar en tabla" aria-label="Editar en tabla"
                   [disabled]="busy"
                   (click)="open(e, true)"
                 >
@@ -249,7 +249,7 @@
                 ><button
                   mat-icon-button
                   class="action-btn"
-                  matTooltip="Editar en modal"
+                  matTooltip="Editar en modal" aria-label="Editar en modal"
                   [disabled]="busy"
                   (click)="open(e)"
                 >
@@ -257,7 +257,7 @@
                 ><button
                   mat-icon-button
                   class="action-btn"
-                  matTooltip="Eliminar"
+                  matTooltip="Eliminar" aria-label="Eliminar"
                   [disabled]="busy"
                   (click)="remove(e)"
                 >

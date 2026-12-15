@@ -75,7 +75,7 @@ import { SpanishDateAdapter } from '../../core/spanish-date-adapter';
           </div>
           <div style="max-height: 150px; overflow-y: auto;">
             @for (c of data.reminder.comments; track c.id) {
-              <div style="background: var(--bg-surface); padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 13px;">
+              <div style="background: var(--bg-surface); padding: 8px 12px; border-radius: var(--radius-md); margin-bottom: 8px; font-size: 13px;">
                 <div style="color: var(--text-muted); font-size: 11px; margin-bottom: 4px;">{{ c.date | date:'short' }}</div>
                 <div>{{ c.text }}</div>
               </div>

@@ -101,7 +101,7 @@
 </div>
   }
   <div class="table-wrapper" *ngIf="viewMode === 'table'">
-    <div class="table-scroll">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Tareas">
       <table mat-table [dataSource]="dataSource" class="tasks-table" [trackBy]="trackById" [formGroup]="editForm" [ngStyle]="tableStyleVars()">
 
         <ng-container matColumnDef="select" sticky>
