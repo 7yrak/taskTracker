@@ -21,7 +21,7 @@ Para usar el backend en desarrollo sin https define `TASKTRACKER_COOKIE_SECURE=f
 
 ## Diseño
 
-Todos los colores, radios y sombras viven como variables CSS en `src/styles.scss` (tema claro y oscuro).
-Para cambiar la identidad visual basta con editar los bloques `body` y `body.dark-theme`; los componentes leen
-esas variables (`--accent`, `--bg-card`, `--green-soft`, …). El tema prebuilt de Angular Material se alinea
-con ellas en la sección "Material" del mismo archivo.
+La [identidad visual](VISUAL_IDENTITY.md) usa los tokens claros y oscuros de
+[`src/_theme.scss`](src/_theme.scss); Angular Material los consume desde
+[`src/styles.scss`](src/styles.scss). Las comparativas de cartera y ficha se
+encuentran en [evidencia visual](docs/identidad/README.md).

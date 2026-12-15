@@ -57,7 +57,7 @@ export interface TaskDialogData {
                 </mat-option>
               }
             </mat-select>
-            <mat-icon matSuffix style="color:#94A3B8;font-size:18px">account_tree</mat-icon>
+            <mat-icon matSuffix style="color:var(--text-muted);font-size:18px">account_tree</mat-icon>
           </mat-form-field>
         </div>
 
@@ -144,7 +144,7 @@ export interface TaskDialogData {
               <div class="comment-item">
                 <div class="comment-header">
                   <span class="comment-author">
-                    <mat-icon style="font-size: 16px; width: 16px; height: 16px; color: #94A3B8;">account_circle</mat-icon>
+                    <mat-icon style="font-size: 16px; width: 16px; height: 16px; color: var(--text-muted);">account_circle</mat-icon>
                     {{ c.author }}
                   </span>
                   <div class="comment-tools">
@@ -235,7 +235,7 @@ export interface TaskDialogData {
       padding: 10px 12px;
       border: 1px solid var(--border);
       transition: background 0.2s;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+      box-shadow: var(--shadow-sm);
     }
     .comment-item:hover { background: var(--bg-surface-2); }
     .comment-header {
@@ -307,7 +307,7 @@ export interface TaskDialogData {
       padding: 12px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+      box-shadow: var(--shadow-sm);
     }
     .comment-input { flex: 1; }
     .comment-button { margin-top: 4px; white-space: nowrap; }

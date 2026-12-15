@@ -7,7 +7,7 @@
     </button>
   </div>
 
-  <div class="table-wrapper">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Recordatorios">
     <table mat-table [dataSource]="reminders()" style="width: 100%;">
       <tr class="mat-mdc-row" *matNoDataRow>
         <td class="mat-mdc-cell" colspan="5" style="padding: 24px; text-align: center;">

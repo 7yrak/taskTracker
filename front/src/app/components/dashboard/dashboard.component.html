@@ -10,14 +10,11 @@
       <span class="header-date">{{ today | date:'fullDate' }}</span>
     </div>
     <div class="header-actions">
-      <button mat-icon-button (click)="refreshData()" matTooltip="Refrescar datos" color="primary" [disabled]="isLoading()">
+      <button mat-icon-button (click)="refreshData()" aria-label="Refrescar datos" matTooltip="Refrescar datos" color="primary" [disabled]="isLoading()">
         <mat-icon>refresh</mat-icon>
       </button>
       <button mat-stroked-button color="primary" (click)="exportDashboardPdf()" [disabled]="isLoading() || isExportingPdf()" style="margin-right: 8px;">
         <mat-icon>{{ isExportingPdf() ? 'hourglass_top' : 'picture_as_pdf' }}</mat-icon> {{ isExportingPdf() ? 'Exportando...' : 'Exportar PDF' }}
-      </button>
-      <button mat-flat-button color="primary" routerLink="/tasks" [disabled]="isLoading()">
-        <mat-icon>add</mat-icon> Nueva tarea
       </button>
     </div>
   </div>
@@ -107,7 +104,7 @@
           <header class="analysis-card-header">
             <div>
               <span class="card-kicker">Distribución</span>
-              <h3>Tareas por estado</h3>
+              <h2>Tareas por estado</h2>
             </div>
           </header>
           <div class="status-bars">
@@ -130,7 +127,7 @@
           <header class="analysis-card-header">
             <div>
               <span class="card-kicker">Proyectos</span>
-              <h3>Avance real vs esperado</h3>
+              <h2>Avance real vs esperado</h2>
             </div>
           </header>
           <div class="comparison-list">
@@ -163,7 +160,7 @@
           <header class="analysis-card-header">
             <div>
               <span class="card-kicker">Ranking</span>
-              <h3>Miembros con mayor carga</h3>
+              <h2>Miembros con mayor carga</h2>
             </div>
           </header>
           <div class="ranking-list">
@@ -183,7 +180,7 @@
           <header class="analysis-card-header">
             <div>
               <span class="card-kicker">Seguimiento</span>
-              <h3>Tiempo promedio por estado</h3>
+              <h2>Tiempo promedio por estado</h2>
             </div>
           </header>
           <div class="cycle-list">
@@ -201,12 +198,12 @@
           <header class="analysis-card-header">
             <div>
               <span class="card-kicker">SLA</span>
-              <h3>Proyecto y responsables</h3>
+              <h2>Proyecto y responsables</h2>
             </div>
           </header>
           <div class="sla-split">
             <div class="sla-column">
-              <h4>Por proyecto</h4>
+              <h3>Por proyecto</h3>
               @for (item of slaProjects(); track item.projectName) {
                 <div class="sla-row">
                   <span class="sla-dot" [style.background]="item.color"></span>
@@ -216,7 +213,7 @@
               }
             </div>
             <div class="sla-column">
-              <h4>Por miembro</h4>
+              <h3>Por miembro</h3>
               @for (item of slaMembers(); track item.memberName) {
                 <div class="sla-row">
                   <span class="sla-name">{{ item.memberName }}</span>
@@ -242,7 +239,8 @@
               <div class="card-title">
                 <h3>{{ p.projectName }}</h3>
                 <span class="health-badge" [ngClass]="'health-' + p.health">
-                  <mat-icon>{{ healthIcon(p.health) }}</mat-icon>
+                  @if (p.health === 'blocked') { <mat-icon>block</mat-icon> }
+                  @else { <span class="schedule-mark" [class.risk]="p.health === 'at-risk'" [class.late]="p.health === 'behind'" aria-hidden="true"></span> }
                   {{ healthLabel(p.health) }}
                 </span>
               </div>
@@ -315,7 +313,7 @@
         </div>
       </div>
     </mat-card-header>
-    <mat-card-content>
+    <mat-card-content role="region" tabindex="0" aria-label="Resumen de todos los proyectos">
       @if (projectHealth().length === 0) {
         <div class="empty-state">
           <mat-icon>folder_open</mat-icon>
@@ -347,7 +345,8 @@
 
               <div class="col col-status">
                 <span class="status-chip" [ngClass]="'status-' + p.health">
-                  <mat-icon>{{ healthIcon(p.health) }}</mat-icon>
+                  @if (p.health === 'blocked') { <mat-icon>block</mat-icon> }
+                  @else { <span class="schedule-mark" [class.risk]="p.health === 'at-risk'" [class.late]="p.health === 'behind'" aria-hidden="true"></span> }
                   {{ healthLabel(p.health) }}
                 </span>
               </div>
@@ -494,7 +493,7 @@
         </mat-card-title>
       </mat-card-header>
       <mat-card-content>
-        <div class="critical-table-wrap">
+        <div class="critical-table-wrap" role="region" tabindex="0" aria-label="Tareas críticas">
         <div class="critical-table">
           <div class="table-header">
             <div class="col col-task">TAREA</div>
@@ -507,7 +506,7 @@
 
           @for (ct of criticalTasks(); track ct.task.id) {
             <div class="table-row severity-{{ ct.severity }}" [style.opacity]="ct.isCritical ? '1' : '0.6'" 
-                 (click)="openEdit(ct.task)" style="cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='#F8FAFC'" onmouseout="this.style.background='transparent'">
+                 (click)="openEdit(ct.task)">
               <div class="col col-task" [style.padding-left.px]="(ct.level || 0) * 26">
                 <span class="severity-icon reason-{{ ct.reason }}">
                   <mat-icon>{{ reasonIcon(ct.reason) }}</mat-icon>

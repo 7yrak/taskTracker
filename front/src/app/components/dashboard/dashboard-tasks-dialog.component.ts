@@ -69,8 +69,8 @@ export interface DashboardTaskBucketDialogData {
                     <span class="status-chip" [ngClass]="task.status">{{ statusLabel(task.status) }}</span>
                   </div>
                   <div class="task-meta">
-                    <span class="project-pill" [style.border-color]="task.projectColor || '#CBD5E1'">
-                      <span class="dot" [style.background]="task.projectColor || '#94A3B8'"></span>
+                    <span class="project-pill" [style.border-color]="task.projectColor || 'var(--border)'">
+                      <span class="dot" [style.background]="task.projectColor || 'var(--text-muted)'"></span>
                       {{ task.projectName ?? 'Sin proyecto' }}
                     </span>
                     <span>{{ (task.assigneeNames ?? []).length > 0 ? (task.assigneeNames ?? []).join(', ') : 'Sin asignar' }}</span>
@@ -117,7 +117,7 @@ export interface DashboardTaskBucketDialogData {
       font-weight: 800;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: #64748B;
+      color: var(--text-muted);
       margin-bottom: 4px;
     }
     h2 {
@@ -126,7 +126,7 @@ export interface DashboardTaskBucketDialogData {
     }
     .bucket-subtitle {
       margin: 6px 0 0;
-      color: #64748B;
+      color: var(--text-muted);
       font-size: 14px;
     }
     .bucket-content {
@@ -148,10 +148,10 @@ export interface DashboardTaskBucketDialogData {
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 16px;
       padding: 14px 16px;
-      border: 1px solid #E2E8F0;
+      border: 1px solid var(--border);
       border-radius: 16px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,250,252,0.95));
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-sm);
     }
     .task-main {
       min-width: 0;
@@ -167,7 +167,7 @@ export interface DashboardTaskBucketDialogData {
     }
     .task-title-row strong {
       font-size: 15px;
-      color: #0F172A;
+      color: var(--text-primary);
     }
     .status-chip {
       display: inline-flex;
@@ -176,23 +176,23 @@ export interface DashboardTaskBucketDialogData {
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      border: 1px solid #CBD5E1;
+      border: 1px solid var(--border);
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      background: #F8FAFC;
-      color: #334155;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
     }
-    .status-chip.DONE { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
-    .status-chip.BLOCKED { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
-    .status-chip.IN_PROGRESS { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
-    .status-chip.IN_REVIEW { background: #F5F3FF; color: #6D28D9; border-color: #DDD6FE; }
-    .status-chip.TODO { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
-    .status-chip.STOPPED { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+    .status-chip.DONE { background: var(--green-soft); color: var(--green-text); border-color: var(--green-border); }
+    .status-chip.BLOCKED { background: var(--red-soft); color: var(--red-text); border-color: var(--red-border); }
+    .status-chip.IN_PROGRESS { background: var(--orange-soft); color: var(--orange-text); border-color: var(--orange-border); }
+    .status-chip.IN_REVIEW { background: var(--purple-soft); color: var(--purple-text); border-color: var(--purple-border); }
+    .status-chip.TODO { background: var(--blue-soft); color: var(--blue-text); border-color: var(--blue-border); }
+    .status-chip.STOPPED { background: var(--gray-soft); color: var(--text-secondary); border-color: var(--border); }
     .task-meta {
       display: flex;
       gap: 10px;
       flex-wrap: wrap;
-      color: #64748B;
+      color: var(--text-muted);
       font-size: 12px;
     }
     .project-pill {
@@ -202,8 +202,8 @@ export interface DashboardTaskBucketDialogData {
       padding: 3px 8px;
       border-radius: 999px;
       border: 1px solid;
-      background: #FFFFFF;
-      color: #0F172A;
+      background: var(--bg-card);
+      color: var(--text-primary);
     }
     .dot {
       width: 8px;
@@ -215,7 +215,7 @@ export interface DashboardTaskBucketDialogData {
       display: flex;
       align-items: center;
       gap: 10px;
-      color: #334155;
+      color: var(--text-secondary);
       font-size: 12px;
     }
     .progress-line mat-progress-bar {
@@ -234,7 +234,7 @@ export interface DashboardTaskBucketDialogData {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      color: #475569;
+      color: var(--text-secondary);
       font-size: 12px;
     }
     .dates span {
@@ -251,10 +251,10 @@ export interface DashboardTaskBucketDialogData {
     .empty-state {
       padding: 42px 24px;
       text-align: center;
-      color: #64748B;
-      border: 1px dashed #CBD5E1;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
       border-radius: 16px;
-      background: #F8FAFC;
+      background: var(--bg-surface);
     }
     .empty-state mat-icon {
       font-size: 38px;

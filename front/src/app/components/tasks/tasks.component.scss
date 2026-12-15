@@ -71,9 +71,7 @@
 }
 
 @keyframes taskPulse {
-  0% { box-shadow: inset 0 0 0 0 rgba(5, 150, 105, 0.0); }
-  30% { box-shadow: inset 0 0 0 999px rgba(5, 150, 105, 0.12); }
-  100% { box-shadow: inset 0 0 0 0 rgba(5, 150, 105, 0.0); }
+  30% { background: var(--green-soft); }
 }
 
 // ─── Card contenedor de la tabla ──────────────────────────────────────────
@@ -113,7 +111,7 @@
   table-layout: fixed;
   min-width: max(100%, calc(58px + var(--task-col-title) + var(--task-col-project) + var(--task-col-assignee) + var(--task-col-status) + var(--task-col-priority) + var(--task-col-startDate) + var(--task-col-dueDate) + var(--task-col-progressActual) + var(--task-col-progressExpected) + var(--task-col-actions)));
   --mat-table-header-container-height: 44px;
-  --mat-table-row-item-container-height: auto;
+  --mat-table-row-item-container-height: var(--row-height);
   --mat-table-background-color: var(--bg-card);
   --mat-table-row-item-label-text-color: var(--text-primary);
   --mat-table-header-headline-color: var(--text-secondary);
@@ -202,7 +200,7 @@
 
     .sort-order-badge {
       background: var(--accent);
-      color: white;
+      color: var(--on-accent);
       border-radius: 50%;
       width: 14px;
       height: 14px;
@@ -299,7 +297,7 @@
     font-weight: 500;
   }
   tr.parent-row td.mat-mdc-cell:first-of-type {
-    box-shadow: inset 3px 0 0 var(--accent);
+    border-inline-start: 3px solid var(--accent);
   }
 
   // Fila vencida
@@ -307,7 +305,7 @@
     background-color: transparent !important; // el tono lo pinta el td (regla global); sumar ambos doblaba la opacidad
   }
   tr.overdue-row td.mat-mdc-cell:first-of-type {
-    box-shadow: inset 3px 0 0 var(--red);
+    border-inline-start: 3px solid var(--red);
   }
 
   // Hover de fila
@@ -412,7 +410,7 @@
         transform: translateY(-1px);
         border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
         background: color-mix(in srgb, var(--accent-dim) 40%, var(--bg-card));
-        box-shadow: var(--shadow-md);
+        box-shadow: var(--shadow-sm);
       }
 
       &:focus-visible {
@@ -430,7 +428,7 @@
         color: var(--text-secondary);
         border-color: var(--border);
         background: var(--bg-surface);
-        box-shadow: none;
+        box-shadow: var(--shadow-sm);
 
         &:hover {
           color: var(--accent);
@@ -466,7 +464,7 @@
     color: var(--text-primary);
 
     &.overdue {
-      color: var(--red);
+      color: var(--red-text);
       font-weight: 600;
       background: var(--red-soft);
       border-radius: 5px;
@@ -760,7 +758,7 @@
               background var(--transition), border-color var(--transition);
 
   &:hover {
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sm);
     border-color: var(--accent);
     transform: translateY(-1px);
   }
@@ -955,7 +953,7 @@
       transform: translateY(-1px);
       border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
       background: color-mix(in srgb, var(--accent-dim) 40%, var(--bg-card));
-      box-shadow: var(--shadow-md);
+      box-shadow: var(--shadow-sm);
     }
 
     &:focus-visible {
@@ -973,7 +971,7 @@
       color: var(--text-secondary);
       border-color: var(--border);
       background: var(--bg-surface);
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
 
       &:hover {
         color: var(--accent);
@@ -988,7 +986,7 @@
 .cdk-drag-preview {
   box-sizing: border-box;
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  box-shadow: var(--shadow-sm);
   background: var(--bg-card);
   border: 1px solid var(--accent);
 }
@@ -1004,18 +1002,18 @@
 }
 
 .status-stopped {
-  background-color: #e0e0e0;
-  color: #000000;
+  background-color: var(--bg-surface-2);
+  color: var(--text-primary);
 }
 
 .hierarchy-drop-zones { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; font-size:12px;
  .drag-help {display:flex; align-items:center; color:var(--gray); gap:4px;}
  .root-drop-zone {padding:8px 12px; border:1px dashed var(--gray); border-radius:6px;}
- &.dragging .root-drop-zone {border-color:var(--orange); background:rgba(249,115,22,.08);}
- .root-drop-zone:hover {background:rgba(249,115,22,.15);}
+ &.dragging .root-drop-zone {border-color:var(--orange); background:var(--orange-soft);}
+ .root-drop-zone:hover {background:var(--orange-soft);}
 }
 .row-drag-handle { flex-shrink:0; font-size:18px; width:18px; height:18px; opacity:.5; cursor:grab; }
-.hierarchy-drop-target td {background:rgba(249,115,22,.15)!important; box-shadow:inset 0 -2px var(--orange);}
+.hierarchy-drop-target td {background:var(--orange-soft)!important; outline: var(--border-width) solid var(--orange); outline-offset: -1px;}
 
 .row-drag-handle { touch-action:none; user-select:none; }
 
