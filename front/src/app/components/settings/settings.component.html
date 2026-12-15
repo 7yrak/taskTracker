@@ -1,4 +1,4 @@
-<main class="settings">
+<div class="settings">
   <h1>Configuración</h1>
   <div class="layout">
     <nav aria-label="Mantenedores">
@@ -23,14 +23,14 @@
             <label>Nueva opción <input class="name" maxlength="60" [(ngModel)]="draft.label" (keyup.enter)="add()"></label>
             <button type="button" class="primary" (click)="add()" [disabled]="busy() || !draft.label.trim()">+ Agregar</button>
           </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0">
           <table>
             <thead>
               <tr>
                 <th>Orden</th>
                 @if (section().color) { <th>Color</th> }
                 @if (section().letter) { <th>Letra</th> }
-                <th>Nombre</th><th>Se muestra</th><th></th>
+                <th>Nombre</th><th>Se muestra</th><th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -81,9 +81,9 @@
         <div class="add">
           <label>Año <input class="hours" type="number" min="2023" max="2099" [(ngModel)]="year" (change)="reloadHolidays()"></label>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0">
           <table>
-            <thead><tr><th>Fecha</th><th>Nombre</th><th>Ámbito</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Nombre</th><th>Ámbito</th><th scope="col">Acciones</th></tr></thead>
             <tbody>
               @for (h of holidays; track h.date + h.region) {
                 <tr>
@@ -99,9 +99,9 @@
       }
 
       @if (section().id === 'hours') {
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0">
           <table>
-            <thead><tr><th>Proyecto</th><th>Horas totales</th><th>Inicio</th><th></th></tr></thead>
+            <thead><tr><th>Proyecto</th><th>Horas totales</th><th>Inicio</th><th scope="col">Acciones</th></tr></thead>
             <tbody>
               @for (p of projects; track p.id) {
                 <tr>
@@ -122,4 +122,4 @@
       }
     </section>
   </div>
-</main>
+</div>

@@ -238,6 +238,7 @@ async function check(browser, route, width, theme) {
       dashboard: 'stats',
       incidentes: 'production-incidents',
       capacity: 'board',
+      settings: 'catalogs',
     };
     if (!responses.has(required[route])) errors.push('Faltan datos: ' + required[route]);
     if (page.url() !== url || !(await page.locator('h1').first().isVisible()))
@@ -274,6 +275,7 @@ async function check(browser, route, width, theme) {
           'dashboard',
           'incidentes',
           'capacity',
+          'settings',
         ])
           await check(browser, route, width, theme);
   } finally {

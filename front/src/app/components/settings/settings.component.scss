@@ -10,6 +10,7 @@ h2 { margin: 0 0 4px; }
 .error, .notice { padding: 10px; border-radius: var(--radius-sm); background: var(--red-soft); color: var(--red-text); }
 .notice { background: var(--blue-soft); color: var(--blue-text); }
 .table-wrap { overflow: auto; }
+.table-wrap:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 3px 7px; text-align: left; border-bottom: 1px solid var(--border); }
 input[type=color] { width: 46px; height: 36px; padding: 3px; }
