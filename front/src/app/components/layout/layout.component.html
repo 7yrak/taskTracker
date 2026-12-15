@@ -48,8 +48,8 @@
         <mat-icon>{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
       </button>
       @if (!kova.pilot) {
-        <button type="button" class="user-chip" [matMenuTriggerFor]="userMenu" aria-label="Menú de usuario">
-          <span class="avatar" aria-hidden="true">{{ initial }}</span>
+        <button type="button" class="user-chip" [matMenuTriggerFor]="userMenu" [attr.aria-label]="auth.account()?.username + ', Menú de usuario'">
+          <span class="avatar" aria-hidden="true" [attr.data-initial]="initial"></span>
           <span class="user-name">{{ auth.account()?.username }}</span>
           <mat-icon aria-hidden="true">expand_more</mat-icon>
         </button>

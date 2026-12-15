@@ -2,8 +2,8 @@
 .intro, .status-note, .review-heading p { color:var(--text-secondary); line-height:1.6; }
 .bulk-field { display:grid; grid-template-columns:215px minmax(0,1fr); align-items:start; gap:12px; margin:22px 0 30px; }
 .bulk-field mat-form-field { width:100%; }
-.error-message { border:1px solid var(--red-border); background:var(--red-soft); color:var(--red-text); padding:14px; border-radius:10px; }
-.review-heading { display:flex; gap:12px; align-items:center; padding:16px; border-radius:12px; background:var(--accent-dim); }
+.error-message { border:1px solid var(--red-border); background:var(--red-soft); color:var(--red-text); padding:14px; border-radius: var(--radius-md); }
+.review-heading { display:flex; gap:12px; align-items:center; padding:16px; border-radius: var(--radius-md); background:var(--accent-dim); }
 .review-heading mat-icon { color:var(--accent); }
 h3, p { margin:0 0 6px; }
 .changes { padding:14px 14px 14px 36px; line-height:1.8; overflow-wrap:anywhere; }

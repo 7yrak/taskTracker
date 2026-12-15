@@ -77,7 +77,7 @@ export interface DashboardTaskBucketDialogData {
                     <span>{{ task.priority ? priorityLabel(task.priority) : 'Sin prioridad' }}</span>
                   </div>
                   <div class="progress-line">
-                    <mat-progress-bar mode="determinate" [value]="task.progressActual || 0"></mat-progress-bar>
+                    <mat-progress-bar [attr.aria-label]="task.title" mode="determinate" [value]="task.progressActual || 0"></mat-progress-bar>
                     <span>{{ task.progressActual || 0 }}%</span>
                   </div>
                 </div>
@@ -149,7 +149,7 @@ export interface DashboardTaskBucketDialogData {
       gap: 16px;
       padding: 14px 16px;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: var(--radius-md);
       background: var(--bg-card);
       box-shadow: var(--shadow-sm);
     }
@@ -173,7 +173,7 @@ export interface DashboardTaskBucketDialogData {
       display: inline-flex;
       align-items: center;
       padding: 3px 8px;
-      border-radius: 999px;
+      border-radius: var(--radius-md);
       font-size: 11px;
       font-weight: 700;
       border: 1px solid var(--border);
@@ -200,7 +200,7 @@ export interface DashboardTaskBucketDialogData {
       align-items: center;
       gap: 6px;
       padding: 3px 8px;
-      border-radius: 999px;
+      border-radius: var(--radius-md);
       border: 1px solid;
       background: var(--bg-card);
       color: var(--text-primary);
@@ -208,7 +208,7 @@ export interface DashboardTaskBucketDialogData {
     .dot {
       width: 8px;
       height: 8px;
-      border-radius: 999px;
+      border-radius: var(--radius-md);
       flex-shrink: 0;
     }
     .progress-line {
@@ -253,7 +253,7 @@ export interface DashboardTaskBucketDialogData {
       text-align: center;
       color: var(--text-muted);
       border: 1px dashed var(--border);
-      border-radius: 16px;
+      border-radius: var(--radius-md);
       background: var(--bg-surface);
     }
     .empty-state mat-icon {

@@ -252,7 +252,7 @@ export interface TaskCommentsDialogData {
 
     .comments-list::-webkit-scrollbar-thumb {
       background: var(--border);
-      border-radius: 999px;
+      border-radius: var(--radius-md);
     }
 
     .comment-card {
@@ -261,7 +261,7 @@ export interface TaskCommentsDialogData {
       align-items: flex-start;
       background: linear-gradient(180deg, color-mix(in srgb, var(--bg-surface) 82%, transparent), var(--bg-card));
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius-md);
       padding: 12px 14px;
       box-shadow: var(--shadow-sm);
     }
@@ -396,7 +396,7 @@ export interface TaskCommentsDialogData {
       gap: 6px;
       min-height: 140px;
       border: 1px dashed var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius-md);
       background: color-mix(in srgb, var(--bg-surface) 72%, transparent);
       color: var(--text-secondary);
       text-align: center;
@@ -428,7 +428,7 @@ export interface TaskCommentsDialogData {
       gap: 12px;
       padding: 14px;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: var(--radius-md);
       background: color-mix(in srgb, var(--bg-surface) 78%, var(--bg-card));
       box-shadow: var(--shadow-sm);
     }
@@ -459,7 +459,7 @@ export interface TaskCommentsDialogData {
       border: 1px solid var(--red);
       background: var(--red-soft);
       color: var(--red);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       padding: 10px 12px;
       font-size: 12px;
       font-weight: 600;

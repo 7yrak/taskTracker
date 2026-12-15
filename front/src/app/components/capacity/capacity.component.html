@@ -23,7 +23,7 @@
   @if(view==='availability'){
     @if(overview();as o){
       <p class="hint">Quién está asignado hasta cuándo y desde qué día queda libre para otro proyecto (próximos 12 meses). Ordenado por quién se libera primero.</p>
-      <div class="table-wrap"><table class="avail"><thead><tr><th>Persona</th><th>Hoy</th><th>Asignado hasta</th><th>Libre desde</th><th>Asignaciones</th><th>Próximas ausencias</th><th>Próx. 30 días</th><th></th></tr></thead><tbody>
+      <div class="table-wrap" tabindex="0"><table class="avail"><thead><tr><th>Persona</th><th>Hoy</th><th>Asignado hasta</th><th>Libre desde</th><th>Asignaciones</th><th>Próximas ausencias</th><th>Próx. 30 días</th><th></th></tr></thead><tbody>
         @for(a of availabilityRows();track a.member.id){
           <tr>
             <th>{{a.member.name}}</th>
@@ -40,7 +40,7 @@
       <h2>Avance de horas por proyecto</h2>
       @if(!o.projects.length){<p class="hint">Define las horas totales de un proyecto en la vista Proyecto para ver su avance aquí.</p>}
       <p class="hint">Lo asignado hasta ayer cuenta como consumido y de hoy en adelante como planificado. Para corregir el pasado, desliza la grilla de «Equipo por día» hacia la izquierda.</p>
-      <div class="table-wrap"><table><thead><tr><th>Proyecto</th><th>Horas totales</th><th>Consumidas</th><th>Planificadas</th><th>Quedan sin asignar</th><th>Avance</th><th>Término estimado</th><th>Personas</th></tr></thead><tbody>
+      <div class="table-wrap" tabindex="0"><table><thead><tr><th>Proyecto</th><th>Horas totales</th><th>Consumidas</th><th>Planificadas</th><th>Quedan sin asignar</th><th>Avance</th><th>Término estimado</th><th>Personas</th></tr></thead><tbody>
         @for(p of o.projects;track p.projectId){
           <tr>
             <th><i class="dot" [style.background]="colorOf(p.projectId)"></i>{{p.name}}</th>
@@ -66,7 +66,7 @@
       <button class="primary" (click)="saveListAbsence()" [disabled]="working()||!absencePerson">Registrar</button>
     </div>
     <h2>Registro de ausencias ({{absences.length}})</h2>
-    <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
       @for(a of absences;track a.id){
         <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
       }@empty{<tr><td colspan="6">No hay ausencias registradas.</td></tr>}
@@ -128,13 +128,13 @@
     }
     @if(view==='monthly'){
       <h2>{{longMonths[month-1]}} {{year}}</h2>
-      <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Disponible</th><th>Asignado</th><th>Libre</th><th>Sobrecarga</th><th>Proyectos</th><th>Ausencias</th></tr></thead><tbody>
+      <div class="table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Disponible</th><th>Asignado</th><th>Libre</th><th>Sobrecarga</th><th>Proyectos</th><th>Ausencias</th></tr></thead><tbody>
         @for(p of b.people;track p.member.id){@let t=totals(p.days);<tr><th>{{p.member.name}}</th><td>{{hours(t.available)}}</td><td>{{hours(t.assigned)}}</td><td>{{hours(t.free)}}</td><td [class.over]="t.overload">{{hours(t.overload)}}</td><td>@for(v of t.projects;track v[0]){<div>{{v[0]}} · {{hours(v[1])}}</div>}</td><td>@for(x of awayTotals(p);track x.kind){<div class="seg"><span class="tag" [style.--kind]="kindColor(x.kind)" [style.--ink]="kindInk(x.kind)">{{kindCode(x.kind)}}</span>{{kindName(x.kind)}} · {{x.days}} {{x.days==='1'?'día':'días'}}</div>}@empty{<small>—</small>}</td></tr>}
       </tbody></table></div>
     }
     @if(view==='annual'){
       <h2>Resumen anual {{year}}</h2><p class="hint">Las horas libres y la sobrecarga se muestran por separado. Abre un mes para el detalle.</p>
-      <div class="table-wrap"><table class="annual"><thead><tr><th class="person">Persona</th>@for(n of months;track n;let i=$index){<th><button (click)="monthlyAt(i+1)">{{n}}</button></th>}</tr></thead><tbody>
+      <div class="table-wrap" tabindex="0"><table class="annual"><thead><tr><th class="person">Persona</th>@for(n of months;track n;let i=$index){<th><button (click)="monthlyAt(i+1)">{{n}}</button></th>}</tr></thead><tbody>
         @for(p of b.people;track p.member.id){<tr><th class="person">{{p.member.name}}</th>@for(n of months;track n;let i=$index){@let t=totals(p.days,i+1);<td [class.over]="t.overload"><small>{{hours(t.assigned)}} / {{hours(t.available)}}</small><div>{{hours(t.free)}} libres</div>@if(t.overload){<div>Exceso {{hours(t.overload)}}</div>}@for(x of awayTotals(p,i+1);track x.kind){<div [title]="kindName(x.kind)"><span class="tag" [style.--kind]="kindColor(x.kind)" [style.--ink]="kindInk(x.kind)">{{kindCode(x.kind)}}</span>{{x.days}} d</div>}</td>}</tr>}
       </tbody></table></div>
     }

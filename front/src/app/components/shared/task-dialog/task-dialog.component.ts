@@ -187,7 +187,7 @@ export interface TaskDialogData {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      width: min(960px, calc(100vw - 64px));
+      width: 100%; max-width: 960px; min-width: 0;
     }
     .full-width { width: 100%; }
     .form-grid { display: grid; gap: 12px; }
@@ -207,7 +207,7 @@ export interface TaskDialogData {
       gap: 6px;
       background: var(--blue-soft);
       padding: 8px 12px;
-      border-radius: 6px;
+      border-radius: var(--radius-sm);
       border-left: 4px solid var(--blue);
     }
     .comments-section {
@@ -231,7 +231,7 @@ export interface TaskDialogData {
     .comments-list { display: flex; flex-direction: column; gap: 8px; }
     .comment-item {
       background: var(--bg-surface);
-      border-radius: 8px;
+      border-radius: var(--radius-md);
       padding: 10px 12px;
       border: 1px solid var(--border);
       transition: background 0.2s;
@@ -262,7 +262,7 @@ export interface TaskDialogData {
       font-size: 11px;
       font-family: inherit;
       padding: 2px 4px;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
       transition: all 0.2s;
     }
@@ -296,7 +296,7 @@ export interface TaskDialogData {
       text-align: center;
       padding: 12px;
       background: var(--bg-surface);
-      border-radius: 8px;
+      border-radius: var(--radius-md);
       border: 1px dashed var(--border);
     }
     .add-comment-row {
@@ -305,7 +305,7 @@ export interface TaskDialogData {
       align-items: stretch;
       background: var(--bg-surface);
       padding: 12px;
-      border-radius: 8px;
+      border-radius: var(--radius-md);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-sm);
     }
@@ -313,7 +313,7 @@ export interface TaskDialogData {
     .comment-button { margin-top: 4px; white-space: nowrap; }
     .dialog-actions { padding-bottom: 8px; margin-top: 8px; }
     @media (max-width: 900px) {
-      .dialog-form { width: calc(100vw - 48px); }
+      .dialog-form { width: 100%; min-width: 0; }
       .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
       .assignee-field { grid-column: auto; }
       .dates-row { grid-template-columns: 1fr; }

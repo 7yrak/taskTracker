@@ -578,3 +578,41 @@ code, kbd, samp, .identifier { font-family: var(--font-code); }
   border-radius: 0;
   background: var(--overdue-hatch);
 }
+
+/* Superficies operativas y diálogos. Mantener la grilla desplazable dentro del panel. */
+:is(app-incidents, app-settings, app-capacity, app-overtime, mat-dialog-container) {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  tbody tr { height: var(--row-height); }
+  :is(button, input, select, textarea) { border-radius: var(--radius-sm); }
+  :is(h1, h2) { font-weight: 600; }
+}
+
+.mat-mdc-dialog-container .mat-mdc-dialog-surface {
+  border: var(--border-width) solid var(--border);
+  box-shadow: none;
+  --mat-dialog-subhead-font: var(--font-body);
+  --mat-dialog-supporting-text-font: var(--font-body);
+}
+.mat-mdc-dialog-container .mat-mdc-dialog-actions {
+  border-block-start: var(--border-width) solid var(--border);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 600px) {
+  :is(.app-topbar, app-incidents, app-settings, app-capacity, app-overtime, mat-dialog-container) {
+    :is(button, a, input, select, textarea, mat-select) {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      box-sizing: border-box;
+    }
+    mat-select { display: flex; align-items: center; }
+    .mat-mdc-form-field-infix { padding-block: 6px !important; }
+    .mat-mdc-form-field { min-width: 0; }
+    .mat-mdc-form-field-hint-wrapper { position: static; }
+    .mat-mdc-form-field-subscript-wrapper::before { display: none; }
+    .mat-mdc-form-field-hint { padding-block: 4px; }
+    .mat-mdc-form-field:has(mat-hint) { margin-bottom: 8px; }
+    .mat-mdc-checkbox .mdc-checkbox__native-control { inset: -2px; }
+  }
+}

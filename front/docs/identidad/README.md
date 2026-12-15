@@ -1,5 +1,7 @@
 # Evidencia visual · TaskTracker corporativo
 
+[Comparativas y auditoría de las pantallas restantes](restantes/README.md)
+
 Capturas de Chromium a 1440 × 920 y 390 × 844 CSS px. «Antes» corresponde a
 `origin/main` (`5065dbd`); «después», a la rama de identidad. Se usó el mismo
 juego de proyectos y tareas ficticios, con respuestas de API y sesión simuladas

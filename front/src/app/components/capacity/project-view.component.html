@@ -6,7 +6,7 @@
 
 @if(detail();as d){
   @let s=status(d);
-  <p class="status" [attr.data-tone]="s.tone">{{s.text}}</p>
+  <p class="status" [attr.data-tone]="s.tone">@if (s.tone !== 'none') { <span aria-hidden="true" class="schedule-mark" [class.risk]="s.tone === 'warn'" [class.late]="s.tone === 'over'"></span> } {{s.text}}</p>
 
   <div class="stats">
     <div>Horas totales <strong>{{d.project.effortMinutes?hours(d.project.effortMinutes):'Sin definir'}}</strong></div>
@@ -15,7 +15,7 @@
     <div>Sin asignar <strong>{{d.project.effortMinutes?hours(d.remaining):'—'}}</strong></div>
     <div>Personas <strong>{{d.members.length}}</strong></div>
   </div>
-  <div class="progress" [attr.aria-label]="'Consumido '+hours(d.past)+', planificado '+hours(d.future)">
+  <div class="progress" role="img" [attr.aria-label]="'Consumido '+hours(d.past)+', planificado '+hours(d.future)">
     <span [style.width.%]="pct(d,d.past)" [style.background]="color"></span>
     <span class="planned" [style.width.%]="pct(d,d.past+d.future)-pct(d,d.past)" [style.background]="color"></span>
   </div>
@@ -67,7 +67,7 @@
   </div>
 
   <h2>Equipo del proyecto</h2>
-  <div class="table-wrap"><table class="team"><thead><tr><th>Persona</th><th>Hoy</th><th>Consumidas</th><th>Planificadas</th><th>Total</th><th>Participación</th><th>Períodos asignados</th></tr></thead><tbody>
+  <div class="table-wrap" tabindex="0"><table class="team"><thead><tr><th>Persona</th><th>Hoy</th><th>Consumidas</th><th>Planificadas</th><th>Total</th><th>Participación</th><th>Períodos asignados</th></tr></thead><tbody>
     @for(m of d.members;track m.memberId){
       <tr>
         <th>{{m.name}}</th>
@@ -81,7 +81,7 @@
 
   @if(d.months.length&&d.members.length){
     <h2>Horas por mes</h2>
-    <div class="table-wrap"><table><thead><tr><th>Mes</th>@for(m of d.members;track m.memberId){<th>{{m.name}}</th>}<th>Total</th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0"><table><thead><tr><th>Mes</th>@for(m of d.members;track m.memberId){<th>{{m.name}}</th>}<th>Total</th></tr></thead><tbody>
       @for(month of d.months;track month.month){
         <tr [class.done]="isPastMonth(d,month.month)"><th>{{monthName(month.month)}}</th>@for(m of d.members;track m.memberId){<td>{{month.byMember[m.memberId]?hours(month.byMember[m.memberId]):'—'}}</td>}<td><strong>{{hours(month.pastMinutes+month.futureMinutes)}}</strong></td></tr>
       }
