@@ -4,7 +4,7 @@
 
 :host {
   display: block;
-  height: 100vh;
+  height: 100dvh;
 }
 
 .app-shell {
@@ -22,9 +22,8 @@
   gap: 16px;
   min-height: 64px;
   padding: 10px 20px;
-  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
-  backdrop-filter: saturate(160%) blur(12px);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+  border-bottom: var(--border-width) solid var(--border);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -45,7 +44,7 @@
 .top-nav {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
@@ -65,7 +64,7 @@
   min-width: auto;
   height: 38px;
   padding: 0 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-weight: 500;
   letter-spacing: 0;
@@ -86,12 +85,12 @@
   }
 
   &.active-link {
-    background: var(--accent-dim);
-    color: var(--accent-text);
+    background: var(--signal);
+    color: var(--on-signal);
     font-weight: 600;
 
     mat-icon {
-      color: var(--accent);
+      color: inherit;
     }
   }
 }
@@ -105,7 +104,7 @@
 
 .theme-toggle {
   color: var(--text-secondary);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   transition: background var(--transition), color var(--transition);
 
   &:hover {
@@ -120,8 +119,8 @@
   gap: 8px;
   height: 40px;
   padding: 0 8px 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   color: var(--text-primary);
   font: inherit;
@@ -148,8 +147,8 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #0C1F4A, #0094B8);
-  color: #fff;
+  background: var(--accent-dim);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -199,6 +198,8 @@
     justify-content: flex-start;
     padding: 0;
   }
+
+  .topbar-actions { gap: 2px; }
 
   .user-name {
     display: none;

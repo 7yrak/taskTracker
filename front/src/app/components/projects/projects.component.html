@@ -1,9 +1,9 @@
 <div class="page-container">
-  <div class="page-header">
+  <div class="page-header portfolio-header">
     <h1 class="page-title">Proyectos</h1>
     <span class="spacer"></span>
     
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width: 240px; margin-right: 16px;">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="portfolio-filter">
       <mat-label>Estados</mat-label>
       <mat-select multiple [ngModel]="selectedStatuses()" (ngModelChange)="selectStatuses($event)">
         <mat-select-trigger>{{ filterSummary }}</mat-select-trigger>
@@ -23,82 +23,85 @@
     </button>
   </div>
 
-  <div class="projects-grid">
-    @for (project of filteredProjects(); track project.id) {
-      <mat-card class="project-card" [class.recently-updated]="isRecentlyUpdated(project.id)">
-        <mat-card-header>
-          <div class="project-color-badge" [style.background-color]="project.color"></div>
-          <div style="flex: 1;">
-            <mat-card-title><a class="project-title-link" [routerLink]="['/projects', project.id]">{{ project.name }}</a></mat-card-title>
-            <mat-card-subtitle>{{ project.memberCount }} miembro(s)</mat-card-subtitle>
-          </div>
-          <div class="project-status-chip" 
-               [style.background-color]="statusColors[project.status]" 
-               [matMenuTriggerFor]="statusMenu" 
-               style="cursor: pointer; display: flex; align-items: center; gap: 4px;"
-               matTooltip="Cambiar estado">
-            <span>{{ statusLabels[project.status] || 'Sin estado' }}</span>
-            <mat-icon style="font-size: 16px; width: 16px; height: 16px;">arrow_drop_down</mat-icon>
-          </div>
-          <mat-menu #statusMenu="matMenu">
-            @for (status of getStatuses(); track status) {
-              <button mat-menu-item (click)="changeProjectStatus(project, status)">
-                <mat-icon [style.color]="statusColors[status]">circle</mat-icon>
-                <span>{{ statusLabels[status] }}</span>
-              </button>
-            }
-          </mat-menu>
-        </mat-card-header>
-
-        <mat-card-content>
-          @if (project.description) {
-            <p class="description">{{ project.description }}</p>
+  @if (filteredProjects().length) {
+    <div class="portfolio-table" role="region" aria-label="Proyectos" tabindex="0">
+      <table aria-label="Proyectos">
+        <thead>
+          <tr>
+            <th scope="col">Proyectos</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="numeric">Total</th>
+            <th scope="col" class="numeric">En progreso</th>
+            <th scope="col" class="numeric">Completadas</th>
+            <th scope="col">Progreso Real</th>
+            <th scope="col" class="numeric">Progreso Esperado</th>
+            <th scope="col">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (project of filteredProjects(); track project.id) {
+            <tr [class.recently-updated]="isRecentlyUpdated(project.id)">
+              <th scope="row">
+                <div class="project-name">
+                  <span class="project-color-badge" [style.background-color]="project.color" aria-hidden="true"></span>
+                  <div class="project-identity">
+                    <a class="project-title-link" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+                    <small [title]="project.description">{{ project.memberCount }} miembro(s){{ project.description ? ' · ' + project.description : '' }}</small>
+                  </div>
+                </div>
+              </th>
+              <td>
+                <button mat-button class="project-status-chip" [matMenuTriggerFor]="statusMenu"
+                        [attr.aria-label]="'Cambiar estado: ' + (statusLabels[project.status] || 'Sin estado')">
+                  <span class="status-dot" [style.background-color]="statusColors[project.status]" aria-hidden="true"></span>
+                  {{ statusLabels[project.status] || 'Sin estado' }}
+                  <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+                </button>
+                <mat-menu #statusMenu="matMenu">
+                  @for (status of getStatuses(); track status) {
+                    <button mat-menu-item (click)="changeProjectStatus(project, status)">
+                      <mat-icon [style.color]="statusColors[status]">circle</mat-icon>
+                      <span>{{ statusLabels[status] }}</span>
+                    </button>
+                  }
+                </mat-menu>
+              </td>
+              <td class="numeric">{{ project.totalTasks }}</td>
+              <td class="numeric">{{ project.inProgressTasks }}</td>
+              <td class="numeric">{{ project.doneTasks }}</td>
+              <td>
+                <div class="progress-value">
+                  @if (project.progressExpected != null) {
+                    @let gap = getProgress(project) - project.progressExpected;
+                    <span class="schedule-mark" role="img"
+                          [class.late]="gap <= -15" [class.risk]="gap > -15 && gap < -2"
+                          [attr.aria-label]="gap <= -15 ? 'Atrasado' : gap < -2 ? 'En riesgo' : 'Al día'"
+                          [title]="gap <= -15 ? 'Atrasado' : gap < -2 ? 'En riesgo' : 'Al día'"></span>
+                  }
+                  <mat-progress-bar mode="determinate" [value]="getProgress(project)" [attr.aria-label]="'Progreso Real de ' + project.name" />
+                  <span>{{ getProgress(project) }}%</span>
+                </div>
+              </td>
+              <td class="numeric">{{ project.progressExpected != null ? project.progressExpected + '%' : '—' }}</td>
+              <td>
+                <div class="row-actions">
+                  <a mat-button [routerLink]="['/projects', project.id]" [attr.aria-label]="'Ver ficha de ' + project.name">
+                    <mat-icon>folder_open</mat-icon>Ver ficha
+                  </a>
+                  <button mat-icon-button color="primary" aria-label="Editar" matTooltip="Editar" (click)="openEdit(project)">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button mat-icon-button color="warn" aria-label="Eliminar" matTooltip="Eliminar" (click)="confirmDelete(project)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
+              </td>
+            </tr>
           }
-
-          <div class="stats-row">
-            <div class="stat-item">
-              <span class="stat-num">{{ project.totalTasks }}</span>
-              <span class="stat-lbl">Total</span>
-            </div>
-            <div class="stat-item in-progress">
-              <span class="stat-num">{{ project.inProgressTasks }}</span>
-              <span class="stat-lbl">En progreso</span>
-            </div>
-            <div class="stat-item done">
-              <span class="stat-num">{{ project.doneTasks }}</span>
-              <span class="stat-lbl">Completadas</span>
-            </div>
-          </div>
-
-          <div class="progress-section">
-            <div class="progress-label">
-              <span>Progreso Real</span>
-              <span>{{ getProgress(project) }}%</span>
-            </div>
-            <mat-progress-bar mode="determinate"
-              [value]="getProgress(project)"
-              color="primary">
-            </mat-progress-bar>
-            @if (project.progressExpected !== null && project.progressExpected !== undefined) {
-              <div class="progress-label progress-label--secondary">
-                <span>Progreso Esperado</span>
-                <span>{{ project.progressExpected }}%</span>
-              </div>
-            }
-          </div>
-        </mat-card-content>
-
-        <mat-card-actions align="end">
-          <a mat-button [routerLink]="['/projects', project.id]" [attr.aria-label]="'Ver ficha de ' + project.name"><mat-icon>folder_open</mat-icon>Ver ficha</a>
-          <button mat-icon-button color="primary" matTooltip="Editar" (click)="openEdit(project)">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" matTooltip="Eliminar" (click)="confirmDelete(project)">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </mat-card-actions>
-      </mat-card>
-    } @empty {
+        </tbody>
+      </table>
+    </div>
+  } @else {
       <div class="empty-state">
         <mat-icon>folder_open</mat-icon>
         @if (projects().length) {
@@ -110,6 +113,5 @@
           <button mat-flat-button color="primary" (click)="openCreate()">Crear proyecto</button>
         }
       </div>
-    }
-  </div>
+  }
 </div>

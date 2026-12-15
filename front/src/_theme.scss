@@ -1,0 +1,161 @@
+// ══ LIGHT THEME (default) ════════════════════════════════════════════════════
+:root {
+  --bg-app:         #eef3f6;
+  --bg-card:        #FFFFFF;
+  --bg-surface:     #F8FAFC;
+  --bg-surface-2:   #e7eef3;
+  --bg-nav:         #FFFFFF;
+  --bg-nav-header:  #215b7a;
+
+  --text-primary:   #172631;
+  --text-secondary: #415566;
+  --text-muted:     #516575;
+  --text-on-nav:    #172631;
+  --text-on-dark:   #FFFFFF;
+
+  --border:         #c7d4de;
+  --border-subtle:  #e7eef3;
+
+  // Acento: azul atlántico de TaskTracker (coincide con el favicon)
+  --accent:         #215b7a;
+  --accent-bright:  #256e94;
+  --accent-strong:  #214e6b;
+  --accent-dim:     #e0f2fe;
+  --accent-text:    #214e6b;
+  --on-accent:      #FFFFFF;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+
+  // Colores semánticos para estados y prioridades
+  --red:            #DC2626;
+  --red-soft:       #FEF2F2;
+  --red-border:     #FECACA;
+  --red-text:       #991B1B;
+
+  --orange:         #EA580C;
+  --orange-soft:    #FFF7ED;
+  --orange-border:  #FED7AA;
+  --orange-text:    #9A3412;
+
+  --amber:          #D97706;
+  --amber-soft:     #FFFBEB;
+  --amber-border:   #FDE68A;
+  --amber-text:     #92400E;
+
+  --green:          #059669;
+  --green-soft:     #ECFDF5;
+  --green-border:   #A7F3D0;
+  --green-text:     #065F46;
+
+  --blue:           #2563EB;
+  --blue-soft:      #EFF6FF;
+  --blue-border:    #BFDBFE;
+  --blue-text:      #1E40AF;
+
+  --purple:         #7C3AED;
+  --purple-soft:    #F5F3FF;
+  --purple-border:  #DDD6FE;
+  --purple-text:    #5B21B6;
+
+  --pink:           #DB2777;
+  --pink-text:      #9D174D;
+  --pink-soft:      #FCE7F3;
+  --pink-border:    #F9A8D4;
+  --teal-text:      #0F665F;
+
+  --gray:           #516575;
+  --gray-soft:      #F1F5F9;
+  --gray-border:    #c7d4de;
+  --gray-text:      #415566;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-code: 'IBM Plex Mono', ui-monospace, monospace;
+  --border-width: 1px;
+  --row-height: 52px;
+  --signal: #FFC400;
+  --on-signal: #161616;
+  --login-bg: #17344a;
+  --login-muted: #dce9f2;
+  --login-detail: #b8dcf0;
+  --scrim: rgb(16 27 36 / 62%);
+  --overdue-hatch: repeating-linear-gradient(
+    -45deg, transparent 0 3px, currentColor 3px 4px
+  );
+  --transition: 0.2s ease;
+}
+
+// ══ DARK THEME ════════════════════════════════════════════════════════════════
+body.dark-theme {
+  color-scheme: dark;
+
+  --bg-app:         #101b24;
+  --bg-card:        #162530;
+  --bg-surface:     #1b2b37;
+  --bg-surface-2:   #243747;
+  --bg-nav:         #13212b;
+  --bg-nav-header:  #215b7a;
+
+  --text-primary:   #F1F5F9;
+  --text-secondary: #CBD5E1;
+  --text-muted:     #94A3B8;
+  --text-on-nav:    #F1F5F9;
+  --text-on-dark:   #FFFFFF;
+
+  --border:         #3b5262;
+  --border-subtle:  #2b3e4b;
+
+  --accent:         #8dc9e8;
+  --accent-bright:  #a8d8ee;
+  --accent-strong:  #a8d8ee;
+  --accent-dim:     rgba(56,189,248,0.14);
+  --accent-text:    #bae6fd;
+  --on-accent:      #082f49;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+
+  --red:            #F87171;
+  --red-soft:       rgba(248,113,113,0.14);
+  --red-border:     rgba(248,113,113,0.38);
+  --red-text:       #FCA5A5;
+
+  --orange:         #FB923C;
+  --orange-soft:    rgba(251,146,60,0.14);
+  --orange-border:  rgba(251,146,60,0.38);
+  --orange-text:    #FDBA74;
+
+  --amber:          #FBBF24;
+  --amber-soft:     rgba(251,191,36,0.14);
+  --amber-border:   rgba(251,191,36,0.38);
+  --amber-text:     #FCD34D;
+
+  --green:          #34D399;
+  --green-soft:     rgba(52,211,153,0.14);
+  --green-border:   rgba(52,211,153,0.38);
+  --green-text:     #6EE7B7;
+
+  --blue:           #60A5FA;
+  --blue-soft:      rgba(96,165,250,0.14);
+  --blue-border:    rgba(96,165,250,0.38);
+  --blue-text:      #93C5FD;
+
+  --purple:         #A78BFA;
+  --purple-soft:    rgba(167,139,250,0.14);
+  --purple-border:  rgba(167,139,250,0.38);
+  --purple-text:    #C4B5FD;
+
+  --pink:           #F472B6;
+  --pink-text:      #FBA6D0;
+  --pink-soft:      #492A41;
+  --pink-border:    #935976;
+  --teal-text:      #8DD8CC;
+
+  --gray:           #94A3B8;
+  --gray-soft:      rgba(148,163,184,0.12);
+  --gray-border:    rgba(148,163,184,0.30);
+  --gray-text:      #CBD5E1;
+}

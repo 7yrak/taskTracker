@@ -254,7 +254,7 @@ export class DashboardComponent implements OnInit {
       if (!map.has(key)) {
         map.set(key, {
           projectId: t.projectId, projectName: key,
-          projectColor: t.projectColor ?? '#94A3B8',
+          projectColor: t.projectColor ?? 'var(--text-muted)',
           totalTasks: 0, doneTasks: 0, blockedTasks: 0,
           overdueTasks: 0, behindTasks: 0, atRiskTasks: 0,
           avgActual: 0, avgExpected: null, health: 'on-track',

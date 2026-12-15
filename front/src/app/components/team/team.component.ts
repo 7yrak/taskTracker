@@ -24,26 +24,26 @@ import { MemberOffboardDialogComponent } from '../shared/member-offboard-dialog/
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 const ROLE_STYLES: Record<string, { bg: string; fg: string; border: string }> = {
-  'LIDER': { bg: '#DBEAFE', fg: '#1D4ED8', border: '#93C5FD' },
-  'LEAD': { bg: '#DBEAFE', fg: '#1D4ED8', border: '#93C5FD' },
-  'PM': { bg: '#EDE9FE', fg: '#6D28D9', border: '#C4B5FD' },
-  'PROJECT MANAGER': { bg: '#EDE9FE', fg: '#6D28D9', border: '#C4B5FD' },
-  'DESARROLLADOR': { bg: '#DCFCE7', fg: '#166534', border: '#86EFAC' },
-  'DEV': { bg: '#DCFCE7', fg: '#166534', border: '#86EFAC' },
-  'QA': { bg: '#FEF3C7', fg: '#92400E', border: '#FCD34D' },
-  'ANALISTA': { bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC' },
-  'DISEÑO': { bg: '#FCE7F3', fg: '#BE185D', border: '#F9A8D4' },
-  'UX': { bg: '#FCE7F3', fg: '#BE185D', border: '#F9A8D4' },
-  'OPS': { bg: '#E2E8F0', fg: '#334155', border: '#CBD5E1' }
+  'LIDER': { bg: 'var(--blue-soft)', fg: 'var(--blue-text)', border: 'var(--blue-border)' },
+  'LEAD': { bg: 'var(--blue-soft)', fg: 'var(--blue-text)', border: 'var(--blue-border)' },
+  'PM': { bg: 'var(--purple-soft)', fg: 'var(--purple-text)', border: 'var(--purple-border)' },
+  'PROJECT MANAGER': { bg: 'var(--purple-soft)', fg: 'var(--purple-text)', border: 'var(--purple-border)' },
+  'DESARROLLADOR': { bg: 'var(--green-soft)', fg: 'var(--green-text)', border: 'var(--green-border)' },
+  'DEV': { bg: 'var(--green-soft)', fg: 'var(--green-text)', border: 'var(--green-border)' },
+  'QA': { bg: 'var(--amber-soft)', fg: 'var(--amber-text)', border: 'var(--amber-border)' },
+  'ANALISTA': { bg: 'var(--accent-dim)', fg: 'var(--accent-text)', border: 'var(--accent)' },
+  'DISEÑO': { bg: 'var(--pink-soft)', fg: 'var(--pink-text)', border: 'var(--pink-border)' },
+  'UX': { bg: 'var(--pink-soft)', fg: 'var(--pink-text)', border: 'var(--pink-border)' },
+  'OPS': { bg: 'var(--gray-soft)', fg: 'var(--gray-text)', border: 'var(--gray-border)' }
 };
 
 const ROLE_PALETTE = [
-  { bg: '#E0F2FE', fg: '#075985', border: '#7DD3FC' },
-  { bg: '#DCFCE7', fg: '#166534', border: '#86EFAC' },
-  { bg: '#FEF3C7', fg: '#92400E', border: '#FCD34D' },
-  { bg: '#FCE7F3', fg: '#BE185D', border: '#F9A8D4' },
-  { bg: '#EDE9FE', fg: '#6D28D9', border: '#C4B5FD' },
-  { bg: '#E2E8F0', fg: '#334155', border: '#CBD5E1' }
+  { bg: 'var(--accent-dim)', fg: 'var(--accent-text)', border: 'var(--accent)' },
+  { bg: 'var(--green-soft)', fg: 'var(--green-text)', border: 'var(--green-border)' },
+  { bg: 'var(--amber-soft)', fg: 'var(--amber-text)', border: 'var(--amber-border)' },
+  { bg: 'var(--pink-soft)', fg: 'var(--pink-text)', border: 'var(--pink-border)' },
+  { bg: 'var(--purple-soft)', fg: 'var(--purple-text)', border: 'var(--purple-border)' },
+  { bg: 'var(--gray-soft)', fg: 'var(--gray-text)', border: 'var(--gray-border)' }
 ];
 
 @Component({

@@ -279,7 +279,7 @@ export interface TaskCommentsDialogData {
       letter-spacing: 0.04em;
       color: var(--accent-text);
       background: radial-gradient(circle at 30% 30%, var(--accent-dim), var(--accent));
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
+      box-shadow: var(--shadow-sm);
     }
 
     .comment-content {
@@ -430,7 +430,7 @@ export interface TaskCommentsDialogData {
       border: 1px solid var(--border);
       border-radius: 16px;
       background: color-mix(in srgb, var(--bg-surface) 78%, var(--bg-card));
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+      box-shadow: var(--shadow-sm);
     }
 
     .composer-field {

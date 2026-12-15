@@ -1,151 +1,102 @@
-.projects-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
+.portfolio-header {
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.project-card {
-  position: relative;
+.portfolio-filter {
+  width: 220px;
+  --mat-form-field-outlined-label-text-color: var(--text-secondary);
+  --mat-form-field-outlined-hover-label-text-color: var(--text-primary);
+  --mat-form-field-outlined-focus-label-text-color: var(--accent-text);
+}
+
+.portfolio-table {
+  overflow-x: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  border-radius: 12px;
-  transition: box-shadow var(--transition);
-
-  &:hover { box-shadow: 0 4px 20px rgba(12,31,74,0.13); }
-
-  mat-card-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 0;
-  }
-
-  .project-color-badge {
-    width: 4px;
-    height: 44px;
-    border-radius: 2px;
-    flex-shrink: 0;
-    margin-top: -4px;
-  }
-
-  .project-status-chip {
-    padding: 4px 10px;
-    border-radius: 12px;
-    color: white;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: -4px;
-    align-self: flex-start;
-  }
-
-  mat-card-title {
-    color: var(--text-primary);
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  mat-card-subtitle {
-    color: var(--text-secondary);
-  }
-
-  .description {
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 1.5;
-    margin: 8px 0 14px;
-    min-height: 18px;
-  }
-
-  .stats-row {
-    display: flex;
-    gap: 0;
-    margin-bottom: 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-
-    .stat-item {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 10px 8px;
-      border-right: 1px solid var(--border);
-
-      &:last-child { border-right: none; }
-
-      .stat-num {
-        font-size: 20px;
-        font-weight: 700;
-        color: var(--text-primary);
-      }
-      .stat-lbl {
-        font-size: 10px;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        font-weight: 500;
-      }
-
-      &.in-progress .stat-num { color: var(--orange); }
-      &.done .stat-num { color: var(--green); }
-    }
-  }
-
-  .progress-section {
-    .progress-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-      font-weight: 500;
-
-      &--secondary {
-        margin-top: 8px;
-        font-size: 0.875rem;
-        color: var(--text-muted);
-      }
-    }
-  }
 }
 
-.recently-updated {
-  animation: projectPulse 1.4s ease;
-  border-color: var(--green-border) !important;
-  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.16), var(--shadow-md) !important;
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
 }
 
-@keyframes projectPulse {
-  0% { transform: scale(1); }
-  20% { transform: scale(1.01); }
-  100% { transform: scale(1); }
+thead {
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  font-size: 12px;
 }
+
+tr { height: var(--row-height); }
+
+th, td {
+  padding: 0 12px;
+  border-bottom: var(--border-width) solid var(--border);
+  white-space: nowrap;
+}
+
+tbody tr:last-child > * { border-bottom: 0; }
+tbody tr:hover { background: var(--bg-surface); }
+tbody tr.recently-updated { background: var(--green-soft); }
+
+.project-name, .row-actions, .progress-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-name { min-width: 175px; }
+.project-identity { min-width: 0; }
+.project-identity small {
+  display: block;
+  max-width: min(23vw, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.project-title-link {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.project-title-link:hover { color: var(--accent-text); text-decoration: underline; }
+.project-color-badge { width: 4px; height: 28px; flex: none; border-radius: var(--radius-sm); }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.project-status-chip { color: var(--text-primary); background: var(--bg-surface-2); }
+.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.progress-value { min-width: 90px; }
+.progress-value mat-progress-bar { min-width: 35px; }
+.row-actions { gap: 0; }
 
 .empty-state {
-  grid-column: 1 / -1;
+  padding: 72px 20px;
   text-align: center;
-  padding: 80px 20px;
-  color: var(--text-muted);
-
-  mat-icon {
-    font-size: 56px;
-    width: 56px;
-    height: 56px;
-    color: var(--border);
-    display: block;
-    margin: 0 auto 16px;
-  }
-  h3 {
-    font-size: 18px;
-    color: var(--text-secondary);
-    margin: 0 0 8px;
-    font-weight: 600;
-  }
-  p { margin: 0 0 24px; font-size: 14px; }
+  color: var(--text-secondary);
+  border: var(--border-width) solid var(--border);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
 }
 
-.project-title-link { color:inherit; text-decoration:none; &:hover { color:var(--accent-text); text-decoration:underline; } }
+@media (max-width: 600px) {
+  .portfolio-header .page-title { width: 100%; }
+  .portfolio-header .spacer { display: none; }
+  .portfolio-filter { flex: 1 1 140px; min-width: 0; }
+  .project-name { min-width: 150px; }
+  .project-identity small { max-width: 145px; }
+  th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg-card);
+    box-shadow: var(--shadow-sm);
+  }
+  thead th:first-child { background: var(--bg-surface); }
+  th, td { padding-inline: 8px; }
+}

@@ -111,13 +111,13 @@
   text-align: center;
 }
 .error {
-  color: var(--danger, #ef4444);
+  color: var(--red-text);
 }
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: #0008;
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;

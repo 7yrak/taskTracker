@@ -1,7 +1,7 @@
 <section class="page-container project-detail">
   <a mat-button routerLink="/projects" class="back-link"><mat-icon>arrow_back</mat-icon>Todos los proyectos</a>
   @if (loading()) {
-    <div class="state-card" role="status"><mat-icon>folder_open</mat-icon><h2>Cargando la ficha del proyecto...</h2><mat-progress-bar mode="indeterminate" /></div>
+    <div class="state-card" role="status"><mat-icon>folder_open</mat-icon><h2>Cargando la ficha del proyecto...</h2><mat-progress-bar mode="indeterminate" aria-label="Cargando la ficha del proyecto" /></div>
   } @else if (error()) {
     <div class="state-card" role="alert"><mat-icon>error_outline</mat-icon><h2>{{ error() }}</h2><button mat-flat-button (click)="load()">Reintentar</button></div>
   } @else if (data(); as detail) {
@@ -19,12 +19,15 @@
     <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms" class="project-tabs">
       <mat-tab label="Resumen">
         <div class="overview-grid tab-content">
-          <article class="panel"><p class="eyebrow">AVANCE DEL PROYECTO</p><div class="progress-number">{{ summary().progress }}<span>%</span></div><mat-progress-bar mode="determinate" [value]="summary().progress"/><p class="muted">Promedio de las tareas ejecutables; cada grupo se resume desde sus subtareas.</p>
+          <article class="panel"><p class="eyebrow">AVANCE DEL PROYECTO</p><div class="progress-number">{{ summary().progress }}<span>%</span></div><mat-progress-bar mode="determinate" [value]="summary().progress" aria-label="Avance del proyecto"/><p class="muted">Promedio de las tareas ejecutables; cada grupo se resume desde sus subtareas.</p>
             @if (detail.project.progressExpected != null) { <div class="expected"><span>Avance esperado por fechas</span><strong>{{ detail.project.progressExpected }} %</strong></div> }
             <button mat-button (click)="tab.set(1)">Revisar tareas<mat-icon>arrow_forward</mat-icon></button>
           </article>
           <article class="panel"><p class="eyebrow">PRÓXIMAS ENTREGAS</p><h2>Qué necesita atención</h2>
-            @for (task of nextTasks(); track task.id) { <button class="next-task" (click)="editTask(task)"><span><strong>{{ task.title }}</strong><small>{{ task.assigneeNames?.join(', ') || 'Sin asignar' }}</small></span><span class="task-date" [class.overdue]="overdue(task)">{{ task.dueDate ? (task.dueDate | date:'dd/MM/yyyy') : 'Sin fecha' }}</span></button> }
+            @for (task of nextTasks(); track task.id) { <button class="next-task" (click)="editTask(task)"><span><strong>{{ task.title }}</strong><small>{{ task.assigneeNames?.join(', ') || 'Sin asignar' }}</small></span><span class="task-date schedule" [class.overdue]="overdue(task)">
+              @if (overdue(task)) { <span class="schedule-mark late" title="Vencida" role="img" aria-label="Vencida"></span> }
+              @else if (task.status === 'BLOCKED') { <span class="schedule-mark risk" title="Bloqueada" role="img" aria-label="Bloqueada"></span> }
+              @else if (task.dueDate) { <span class="schedule-mark" aria-hidden="true"></span> }{{ task.dueDate ? (task.dueDate | date:'dd/MM/yyyy') : 'Sin fecha' }}</span></button> }
             @empty { <p class="empty-text">No hay tareas activas pendientes de entrega.</p> }
           </article>
         </div>
@@ -34,7 +37,10 @@
           <div class="section-toolbar"><div><h2>Tareas del proyecto</h2><p class="muted">Los grupos conservan su jerarquía. Selecciona tareas ejecutables para editar en lote.</p></div><button mat-flat-button (click)="editBatch()" [disabled]="!selected().size || selected().size > 500"><mat-icon>edit_note</mat-icon>Editar selección ({{ selected().size }})</button></div>
           <div class="selection-strip"><mat-checkbox [checked]="allSelected()" [indeterminate]="selected().size > 0 && !allSelected()" (change)="selectAll($event.checked)" [disabled]="!leaves().length">Seleccionar tareas (máximo 500)</mat-checkbox>@if (selected().size) { <button mat-button (click)="selectAll(false)">Limpiar selección</button> }</div>
           <div class="table-scroll"><table class="detail-table"><thead><tr><th>Selección</th><th>Tarea</th><th>Responsables</th><th>Estado</th><th>Prioridad</th><th>Vencimiento</th><th>Avance</th><th>Acción</th></tr></thead><tbody>
-            @for (row of taskRows(); track row.task.id) { <tr [class.group-row]="row.task.hasChildren"><td><mat-checkbox [checked]="selected().has(row.task.id)" [disabled]="row.task.hasChildren || (!selected().has(row.task.id) && selected().size >= 500)" (change)="toggle(row.task.id,$event.checked)" [aria-label]="'Seleccionar ' + row.task.title" /></td><td><span class="task-title" [style.padding-left.px]="row.level * 16">@if(row.task.hasChildren) { <mat-icon>account_tree</mat-icon> }{{ row.task.title }}</span></td><td>{{ row.task.assigneeNames?.join(', ') || 'Sin asignar' }}</td><td><span class="status-pill" [class.blocked]="row.task.status === 'BLOCKED'">{{ statusLabels[row.task.status] }}</span></td><td>{{ priorityLabels[row.task.priority] }}</td><td [class.overdue]="overdue(row.task)">{{ row.task.dueDate ? (row.task.dueDate | date:'dd/MM/yyyy') : 'Sin fecha' }}</td><td>{{ row.task.progressActual }} %</td><td><button mat-icon-button (click)="editTask(row.task)" [attr.aria-label]="'Editar ' + row.task.title"><mat-icon>edit</mat-icon></button></td></tr> }
+            @for (row of taskRows(); track row.task.id) { <tr [class.group-row]="row.task.hasChildren"><td><mat-checkbox [checked]="selected().has(row.task.id)" [disabled]="row.task.hasChildren || (!selected().has(row.task.id) && selected().size >= 500)" (change)="toggle(row.task.id,$event.checked)" [aria-label]="'Seleccionar ' + row.task.title" /></td><td><span class="task-title" [style.padding-left.px]="row.level * 16">@if(row.task.hasChildren) { <mat-icon>account_tree</mat-icon> }{{ row.task.title }}</span></td><td>{{ row.task.assigneeNames?.join(', ') || 'Sin asignar' }}</td><td><span class="status-pill" [class.blocked]="row.task.status === 'BLOCKED'">{{ statusLabels[row.task.status] }}</span></td><td>{{ priorityLabels[row.task.priority] }}</td><td [class.overdue]="overdue(row.task)" [class.today]="row.task.dueDate === today"><span class="schedule">
+                @if (overdue(row.task)) { <span class="schedule-mark late" title="Vencida" role="img" aria-label="Vencida"></span> }
+                @else if (row.task.status === 'BLOCKED') { <span class="schedule-mark risk" aria-hidden="true"></span> }
+                @else if (row.task.dueDate && !row.task.hasChildren && !done(row.task) && row.task.status !== 'STOPPED') { <span class="schedule-mark" aria-hidden="true"></span> }{{ row.task.dueDate ? (row.task.dueDate | date:'dd/MM/yyyy') : 'Sin fecha' }}</span></td><td>{{ row.task.progressActual }} %</td><td><button mat-icon-button (click)="editTask(row.task)" [attr.aria-label]="'Editar ' + row.task.title"><mat-icon>edit</mat-icon></button></td></tr> }
             @empty { <tr><td colspan="8" class="empty-text">Todavía no hay tareas en este proyecto.</td></tr> }
           </tbody></table></div>
         </div>

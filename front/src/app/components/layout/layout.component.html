@@ -9,6 +9,7 @@
         <a mat-button
            [routerLink]="item.route"
            class="nav-link"
+           ariaCurrentWhenActive="page"
            routerLinkActive="active-link"
            [routerLinkActiveOptions]="{ exact: false }">
           <mat-icon>{{ item.icon }}</mat-icon>
@@ -18,6 +19,15 @@
     </nav>
 
     <div class="topbar-actions">
+      @if (!isTasksRoute()) {
+        <a mat-flat-button class="quick-task" routerLink="/tasks" aria-label="Nueva tarea">
+          <mat-icon>add</mat-icon>Tarea
+        </a>
+      } @else {
+        <button mat-flat-button class="quick-task" type="submit" form="new-task-form" aria-label="Nueva tarea">
+          <mat-icon>add</mat-icon>Tarea
+        </button>
+      }
       @if (kova.pilot) {
         <span>{{ kova.account()?.organizationName }}</span>
         <a mat-button href="/kova/portal">KOVA</a>

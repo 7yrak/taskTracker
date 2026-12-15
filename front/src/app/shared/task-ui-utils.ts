@@ -25,13 +25,13 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
 };
 
 export const PROJECT_STATUS_COLORS: Record<ProjectStatus, string> = {
-  [ProjectStatus.INITIATED]: '#64748B',
-  [ProjectStatus.PLANNING]: '#2563EB',
-  [ProjectStatus.IN_PROGRESS]: '#0E7490',
-  [ProjectStatus.ON_HOLD]: '#DC2626',
-  [ProjectStatus.MONITORING]: '#7C3AED',
-  [ProjectStatus.COMPLETED]: '#047857',
-  [ProjectStatus.CLOSED]: '#1E293B'
+  [ProjectStatus.INITIATED]: 'var(--gray-text)',
+  [ProjectStatus.PLANNING]: 'var(--blue)',
+  [ProjectStatus.IN_PROGRESS]: 'var(--accent)',
+  [ProjectStatus.ON_HOLD]: 'var(--red)',
+  [ProjectStatus.MONITORING]: 'var(--purple)',
+  [ProjectStatus.COMPLETED]: 'var(--green-text)',
+  [ProjectStatus.CLOSED]: 'var(--text-secondary)'
 };
 
 export { STATUS_LABELS, PRIORITY_LABELS };

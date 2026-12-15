@@ -14,8 +14,8 @@ import { CommonModule } from '@angular/common';
            style="flex-shrink:0; display:block;">
         <defs>
           <linearGradient [attr.id]="gradientId" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%"   stop-color="#0C1F4A"/>
-            <stop offset="100%" stop-color="#0284c7"/>
+            <stop offset="0%"   stop-color="var(--accent-strong)"/>
+            <stop offset="100%" stop-color="var(--accent)"/>
           </linearGradient>
         </defs>
 
@@ -23,17 +23,17 @@ import { CommonModule } from '@angular/common';
         <rect width="48" height="48" rx="12" [attr.fill]="'url(#' + gradientId + ')'"/>
 
         <!-- Shared crossbar (the top bar of both T's) -->
-        <rect x="9" y="11" width="30" height="5" rx="2.5" fill="white"/>
+        <rect x="9" y="11" width="30" height="5" rx="2.5" fill="var(--on-accent)"/>
 
         <!-- Left T stem (blanco) -->
-        <rect x="13" y="11" width="5" height="22" rx="2.5" fill="white"/>
+        <rect x="13" y="11" width="5" height="22" rx="2.5" fill="var(--on-accent)"/>
 
         <!-- Right T stem -->
-        <rect x="30" y="11" width="5" height="22" rx="2.5" fill="white"/>
+        <rect x="30" y="11" width="5" height="22" rx="2.5" fill="var(--on-accent)"/>
 
         <!-- Milestone dot at base of right stem -->
-        <circle cx="32.5" cy="37" r="4.5" fill="#38bdf8"/>
-        <circle cx="32.5" cy="37" r="2" fill="white" opacity="0.6"/>
+        <circle cx="32.5" cy="37" r="4.5" fill="var(--accent-bright)"/>
+        <circle cx="32.5" cy="37" r="2" fill="var(--on-accent)" opacity="0.6"/>
       </svg>
 
       <!-- ── Logotype text ────────────────────────────────────────────── -->
@@ -53,7 +53,7 @@ import { CommonModule } from '@angular/common';
     }
 
     .logo-text-wrap {
-      font-family: 'Inter', Roboto, sans-serif;
+      font-family: var(--font-body);
       line-height: 1;
       letter-spacing: -0.4px;
     }
@@ -71,8 +71,8 @@ import { CommonModule } from '@angular/common';
     }
 
     /* On dark backgrounds */
-    .logo-on-dark .logo-word-task    { color: #FFFFFF; }
-    .logo-on-dark .logo-word-tracker { color: #7dd3fc; }
+    .logo-on-dark .logo-word-task    { color: var(--text-on-dark); }
+    .logo-on-dark .logo-word-tracker { color: var(--login-detail); }
   `]
 })
 export class LogoComponent {

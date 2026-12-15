@@ -79,8 +79,8 @@ const PROJECT_COLORS = [
       display: flex; align-items: center; justify-content: center;
       transition: transform 0.1s;
       &:hover { transform: scale(1.15); }
-      &.selected { outline: 3px solid rgba(0,0,0,0.4); transform: scale(1.15); }
-      .check { color: white; font-weight: bold; font-size: 14px; }
+      &.selected { outline: 3px solid var(--signal); transform: scale(1.15); }
+      .check { color: var(--text-on-dark); font-weight: bold; font-size: 14px; }
     }
   `]
 })
