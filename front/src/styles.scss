@@ -397,6 +397,9 @@ body {
   --mat-checkbox-selected-checkmark-color: var(--on-accent);
   --mat-slide-toggle-selected-track-color: var(--accent);
   --mat-slide-toggle-selected-handle-color: var(--on-accent);
+  --mat-slide-toggle-label-text-color: var(--text-primary);
+  --mat-chip-label-text-color: var(--text-primary);
+  --mat-chip-elevated-container-color: var(--bg-surface-2);
 }
 
 // color="primary" fija los tokens en el propio botón: se pisan al mismo nivel

@@ -2,15 +2,15 @@
 header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 h1 { margin: 0; font-size: 26px; }
 header p, .hint, small { color: var(--text-secondary); }
-.error, .warn, .overdue { color: #c62828; }
+.error, .warn, .overdue { color: var(--red-text); }
 .success { color: var(--accent-text); }
 .filters, .actions, .edit { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 12px 0; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-secondary); }
 input:not([type='checkbox']), select, textarea {
-  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
+  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--bg-card); color: var(--text-primary);
 }
-.scroll { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; }
+.scroll { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .summary { min-width: 260px; overflow-wrap: anywhere; small { display: block; margin-top: 4px; } }
@@ -19,7 +19,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--bor
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
 .selected, .detail { background: color-mix(in srgb, var(--accent-text) 6%, transparent); }
 .wide { flex: 1; min-width: 240px; }
-.tag { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid currentColor; color: #b45309; }
+.tag { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: var(--radius-md); border: 1px solid currentColor; color: var(--amber-text); }
 .history { margin: 0; padding-left: 18px; font-size: 13px; time { color: var(--text-secondary); margin-right: 6px; } .comment { font-weight: 600; } }
 details { margin-top: 16px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 16px; }
@@ -27,7 +27,7 @@ details { margin-top: 16px; }
   --tone: var(--accent-text);
   display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; text-align: left;
   padding: 12px 14px; font: inherit; cursor: pointer; color: var(--text-primary);
-  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
   mat-icon { grid-row: span 2; color: var(--tone); }
   b { font-size: 24px; line-height: 1.1; }
   span { font-size: 12px; color: var(--text-secondary); }
@@ -38,7 +38,7 @@ details { margin-top: 16px; }
 .card[data-card='UNASSIGNED'] { --tone: #d97706; }
 .card[data-card='HIGH'] { --tone: #ea580c; }
 .card[data-card='DONE'] { --tone: #16a34a; }
-.filters { padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+.filters { padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
   select { max-width: 220px; } }
 .count { margin: 8px 2px; font-size: 13px; color: var(--text-secondary); }
 thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); white-space: nowrap; }
@@ -53,7 +53,7 @@ select.pill[data-tone='progress'] { --tone: #d97706; }
 select.pill[data-tone='reopen'] { --tone: #dc2626; }
 select.pill[data-tone='done'] { --tone: #16a34a; }
 select.pill option { background: var(--bg-card); color: var(--text-primary); }
-.priority { --tone: #64748b; display: inline-block; min-width: 26px; text-align: center; font-weight: 700; border-radius: 6px; padding: 2px 6px;
+.priority { --tone: #64748b; display: inline-block; min-width: 26px; text-align: center; font-weight: 700; border-radius: var(--radius-sm); padding: 2px 6px;
   background: color-mix(in srgb, var(--tone) 18%, transparent); }
 .priority[data-p='1'] { --tone: #dc2626; }
 .priority[data-p='2'] { --tone: #ea580c; }

@@ -182,6 +182,8 @@
 
 .project-chips mat-chip {
   font-size: 11px;
+  --mat-chip-label-text-color: var(--text-primary);
+  --mat-chip-elevated-container-color: var(--bg-surface-2);
 }
 
 .more-projects {
