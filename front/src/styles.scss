@@ -600,13 +600,14 @@ code, kbd, samp, .identifier { font-family: var(--font-code); }
 }
 
 @media (max-width: 600px) {
-  :is(.app-topbar, app-incidents, app-settings, app-capacity, app-overtime, mat-dialog-container) {
-    :is(button, a, input, select, textarea, mat-select) {
+  :is(.app-topbar, .content-area, mat-dialog-container) {
+    :is(button, a, input, select, textarea, mat-select, .mat-sort-header-container) {
       min-inline-size: 44px;
       min-block-size: 44px;
       box-sizing: border-box;
     }
     mat-select { display: flex; align-items: center; }
+    .project-title-link { display: inline-flex; align-items: center; }
     .mat-mdc-form-field-infix { padding-block: 6px !important; }
     .mat-mdc-form-field { min-width: 0; }
     .mat-mdc-form-field-hint-wrapper { position: static; }

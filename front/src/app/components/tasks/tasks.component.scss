@@ -125,6 +125,7 @@
   --task-col-progressActual: 64px;
   --task-col-progressExpected: 74px;
   --task-col-actions: 112px;
+  @media (max-width: 600px) { --task-col-actions: 196px; }
 
   // En table-layout: fixed el min-width de las celdas se ignora: las columnas llevan ancho
   // explícito y "Tarea" absorbe el resto (la tabla no baja del mínimo y entonces hace scroll).

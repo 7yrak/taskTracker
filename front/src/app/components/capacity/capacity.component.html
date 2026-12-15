@@ -1,4 +1,4 @@
-<main class="capacity">
+<div class="capacity">
   <header><h1 class="page-title">Capacidad</h1><div class="downloads"><button (click)="export()" [disabled]="!canExport()">Descargar Excel</button><button (click)="exportPdf()" [disabled]="!canExport()">Descargar PDF</button></div></header>
   <nav class="views" aria-label="Vistas de capacidad">
     <button (click)="choose('daily')" [class.selected]="view==='daily'">Equipo por día</button>
@@ -198,4 +198,4 @@
       }
     </section>
   }
-</main>
+</div>

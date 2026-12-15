@@ -25,3 +25,14 @@ La [identidad visual](VISUAL_IDENTITY.md) usa los tokens claros y oscuros de
 [`src/_theme.scss`](src/_theme.scss); Angular Material los consume desde
 [`src/styles.scss`](src/styles.scss). Las comparativas de cartera y ficha se
 encuentran en [evidencia visual](docs/identidad/README.md).
+
+## Regresión visual
+
+Después de compilar con la base `/tasktracker/`, ejecuta
+`npx playwright-core install chromium --only-shell` y `npm run visual`.
+Playwright intercepta las peticiones y usa datos ficticios, sin backend ni credenciales.
+Se verifican cartera, ficha, Tareas, Equipo, Dashboard, Incidentes y Capacidad en
+1440 × 920 y 390 × 844, en claro y oscuro. El comando falla si falta la pantalla,
+el tema o sus datos, hay infracciones de axe (incluido contraste) o un control
+visible mide menos de 44 px en cualquier eje en móvil. Las 28 capturas quedan en
+`visual-results/` y en el artefacto de CI `tasktracker-visual`; la comparación es manual.
