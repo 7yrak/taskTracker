@@ -95,8 +95,8 @@
   } @else {
     <div class="cards" role="group" aria-label="Vistas rápidas">
       @for (c of cards(); track c.id) {
-        <button type="button" class="card" [attr.data-card]="c.id" [class.active]="quick() === c.id && !status()"
-          [attr.aria-pressed]="quick() === c.id && !status()" (click)="pickCard(c.id)">
+        <button type="button" class="card" [attr.data-card]="c.id" [class.active]="quick() === c.id && !status().length"
+          [attr.aria-pressed]="quick() === c.id && !status().length" (click)="pickCard(c.id)">
           <mat-icon>{{ c.icon }}</mat-icon><b>{{ c.total }}</b><span>{{ c.label }}</span>
         </button>
       }
@@ -104,25 +104,37 @@
 
     <div class="filters">
       <label class="wide">Buscar <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Número, resumen, responsable o comentario" /></label>
-      <label>Estado
-        <select [ngModel]="status()" (ngModelChange)="pickStatus($event)">
-          <option value="">Cualquiera</option>
-          @for (s of statuses(); track s) { <option [value]="s">{{ label(s) }}</option> }
-        </select>
-      </label>
-      <label>Prioridad
-        <select [ngModel]="priorityFilter()" (ngModelChange)="priorityFilter.set($event)">
-          <option value="">Todas</option>
-          @for (p of priorities(); track p) { <option [value]="'' + p">{{ p }}</option> }
-        </select>
-      </label>
-      <label>Responsable
-        <select [ngModel]="person()" (ngModelChange)="person.set($event)">
-          <option value="">Todos</option>
-          <option value="-">Sin responsable</option>
-          @for (p of people(); track p) { <option [value]="p">{{ p }}</option> }
-        </select>
-      </label>
+      <div class="multi">Estado
+        <details>
+          <summary>{{ summarize(status(), 'Cualquiera', label) }}</summary>
+          <div class="options">
+            @for (s of statuses(); track s) {
+              <label class="opt"><input type="checkbox" [checked]="status().includes(s)" (change)="pickStatus(toggleIn(status(), s))" /> {{ label(s) }}</label>
+            }
+          </div>
+        </details>
+      </div>
+      <div class="multi">Prioridad
+        <details>
+          <summary>{{ summarize(priorityFilter(), 'Todas') }}</summary>
+          <div class="options">
+            @for (p of priorities(); track p) {
+              <label class="opt"><input type="checkbox" [checked]="priorityFilter().includes('' + p)" (change)="priorityFilter.set(toggleIn(priorityFilter(), '' + p))" /> {{ p }}</label>
+            }
+          </div>
+        </details>
+      </div>
+      <div class="multi">Responsable
+        <details>
+          <summary>{{ summarize(person(), 'Todos', personLabel) }}</summary>
+          <div class="options">
+            <label class="opt"><input type="checkbox" [checked]="person().includes('-')" (change)="person.set(toggleIn(person(), '-'))" /> Sin responsable</label>
+            @for (p of people(); track p) {
+              <label class="opt"><input type="checkbox" [checked]="person().includes(p)" (change)="person.set(toggleIn(person(), p))" /> {{ p }}</label>
+            }
+          </div>
+        </details>
+      </div>
       <label>Abierto desde <input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" /></label>
       <label>Hasta <input type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" /></label>
       @if (filtering()) { <button mat-button (click)="clear()"><mat-icon>filter_alt_off</mat-icon> Limpiar</button> }
@@ -130,9 +142,38 @@
 
     <p class="count" aria-live="polite">{{ visible().length }} de {{ incidents().length }} incidentes</p>
 
+    @if (selectedRows().length) {
+      <div class="bulk" role="region" aria-label="Acciones masivas">
+        <b>{{ selectedRows().length }} seleccionado(s)</b>
+        <label>Estado
+          <select [(ngModel)]="bulkStatus"><option value="">Sin cambio</option>
+            @for (s of statuses(); track s) { <option [value]="s">{{ label(s) }}</option> }</select>
+        </label>
+        <label>Prioridad <input type="number" min="1" max="9" [(ngModel)]="bulkPriority" placeholder="Sin cambio" /></label>
+        <label>Responsable
+          <select [(ngModel)]="bulkResponsible"><option value="">Sin cambio</option><option value="none">— Sin responsable</option>
+            @for (m of members(); track m.id) { @if (m.active) { <option [value]="m.id">{{ m.name }}</option> } }</select>
+        </label>
+        <label class="wide">Comentario <input [(ngModel)]="bulkComment" maxlength="2500" placeholder="Se agrega a cada incidente" /></label>
+        <button mat-flat-button (click)="bulkApply()" [disabled]="busy()">Aplicar cambios</button>
+        <button mat-button class="danger" (click)="askDelete(selectedNumbers())" [disabled]="busy()"><mat-icon>delete</mat-icon> Eliminar</button>
+        <button mat-button (click)="uncheckAll()">Quitar selección</button>
+      </div>
+    }
+    @if (confirmDelete(); as pending) {
+      <div class="confirm" role="alertdialog" aria-label="Confirmar eliminación">
+        <span>¿Eliminar {{ pending.length === 1 ? 'el incidente ' + pending[0] : pending.length + ' incidentes' }}? Se borra también su historial y no se puede deshacer.
+          Si siguen en la planilla, volverán a aparecer como nuevos al cargarla.</span>
+        <button mat-flat-button class="danger-solid" (click)="doDelete()" [disabled]="busy()">Eliminar</button>
+        <button mat-button (click)="confirmDelete.set(null)" [disabled]="busy()">Cancelar</button>
+      </div>
+    }
+
     <div class="scroll">
       <table>
         <thead><tr>
+          <th class="check"><input type="checkbox" aria-label="Seleccionar todos los visibles" [checked]="allChecked()"
+            [indeterminate]="someChecked()" (change)="checkAll()" /></th>
           @for (c of columns; track c.label) {
             <th [attr.aria-sort]="c.by && sort().by === c.by ? (sort().desc ? 'descending' : 'ascending') : null">
               @if (c.by) {
@@ -141,10 +182,12 @@
               } @else { {{ c.label }} }
             </th>
           }
+          <th><span class="sr-only">Acciones</span></th>
         </tr></thead>
         <tbody>
           @for (i of visible(); track i.row.number) {
-            <tr class="item" [class.selected]="selected() === i.row.number" [class.late]="overdue(i.row)">
+            <tr class="item" [class.selected]="selected() === i.row.number" [class.late]="overdue(i.row)" [class.checked]="isChecked(i.row)">
+              <td class="check"><input type="checkbox" [attr.aria-label]="'Seleccionar ' + i.row.number" [checked]="isChecked(i.row)" (change)="check(i.row)" /></td>
               <td><button type="button" class="link" (click)="toggle(i.row)" [attr.aria-expanded]="selected() === i.row.number">{{ i.row.number }}</button></td>
               <td class="summary">{{ i.row.summary }}@if (i.lastComment) { <small>{{ i.lastComment }}</small> }</td>
               <td>
@@ -166,10 +209,12 @@
                 @if (remaining(i.row)) {
                   <span class="schedule-mark" aria-hidden="true" [class.late]="overdue(i.row)"></span>
                 } {{ i.row.targetAt | date: 'dd-MM-yy HH:mm' }}<small>{{ remaining(i.row) }}</small></td>
+              <td class="row-actions"><button type="button" class="icon-btn" [attr.aria-label]="'Eliminar ' + i.row.number" title="Eliminar incidente"
+                (click)="askDelete([i.row.number])" [disabled]="busy()"><mat-icon>delete</mat-icon></button></td>
             </tr>
             @if (selected() === i.row.number) {
               <tr class="detail">
-                <td colspan="7">
+                <td colspan="9">
                   <div class="edit">
                     <label>Prioridad <input type="number" min="1" max="9" [(ngModel)]="priority" /></label>
                     <label class="wide">Comentario de seguimiento <textarea rows="2" maxlength="2500" [(ngModel)]="comment"></textarea></label>
@@ -184,7 +229,7 @@
               </tr>
             }
           } @empty {
-            <tr><td colspan="7">{{ incidents().length ? 'Nada coincide con el filtro.' : 'Todavía no hay incidentes. Carga la planilla para comenzar.' }}</td></tr>
+            <tr><td colspan="9">{{ incidents().length ? 'Nada coincide con el filtro.' : 'Todavía no hay incidentes. Carga la planilla para comenzar.' }}</td></tr>
           }
         </tbody>
       </table>

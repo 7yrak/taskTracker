@@ -55,9 +55,9 @@ export class IncidentsComponent implements OnInit {
   readonly fields = FIELD_LABELS;
   incidents = signal<Incident[]>([]);
   quick = signal<Quick>('OPEN');
-  status = signal('');
-  priorityFilter = signal('');
-  person = signal('');
+  status = signal<string[]>([]);
+  priorityFilter = signal<string[]>([]);
+  person = signal<string[]>([]);
   from = signal('');
   to = signal('');
   search = signal('');
@@ -93,9 +93,9 @@ export class IncidentsComponent implements OnInit {
     const from = this.from(), to = this.to(), text = this.search().trim().toLowerCase();
     return this.incidents().filter(({ row, lastComment }) => {
       const day = row.openedAt?.slice(0, 10) ?? '';
-      return (!status || row.status === status)
-        && (!priority || String(row.priority) === priority)
-        && (!person || (person === '-' ? !row.assignee : row.assignee === person))
+      return (!status.length || status.includes(row.status))
+        && (!priority.length || priority.includes(String(row.priority)))
+        && (!person.length || person.includes(row.assignee || '-'))
         && (!from || day >= from) && (!to || (!!day && day <= to))
         && (!text || `${row.number} ${row.summary} ${row.assignee} ${lastComment}`.toLowerCase().includes(text));
     });
@@ -113,15 +113,79 @@ export class IncidentsComponent implements OnInit {
     });
   });
   filtering = computed(() => this.quick() !== 'OPEN'
-    || !!(this.status() || this.priorityFilter() || this.person() || this.from() || this.to() || this.search()));
+    || !!(this.status().length || this.priorityFilter().length || this.person().length || this.from() || this.to() || this.search()));
 
-  pickCard(id: Quick) { this.status.set(''); this.quick.set(id); }
-  /** Elegir un estado muestra todos los que lo tengan, estén abiertos o resueltos. */
-  pickStatus(status: string) { this.status.set(status); this.quick.set(status ? 'ALL' : 'OPEN'); }
+  // Selección para acciones masivas. Lo seleccionado que deja de verse por un filtro se descarta al actuar.
+  checked = signal<ReadonlySet<string>>(new Set());
+  selectedRows = computed(() => this.visible().filter(i => this.checked().has(i.row.number)));
+  selectedNumbers = computed(() => this.selectedRows().map(i => i.row.number));
+  allChecked = computed(() => this.visible().length > 0 && this.selectedRows().length === this.visible().length);
+  someChecked = computed(() => this.selectedRows().length > 0 && !this.allChecked());
+  /** Números pendientes de confirmar para eliminar. */
+  confirmDelete = signal<string[] | null>(null);
+  bulkStatus = '';
+  bulkPriority: number | null = null;
+  bulkResponsible = '';
+  bulkComment = '';
+
+  pickCard(id: Quick) { this.status.set([]); this.quick.set(id); }
+  /** Elegir estados muestra todos los que los tengan, estén abiertos o resueltos. */
+  pickStatus(status: string[]) { this.status.set(status); this.quick.set(status.length ? 'ALL' : 'OPEN'); }
+  /** Marca o desmarca un valor en un filtro de selección múltiple. */
+  toggleIn(list: string[], value: string) { return list.includes(value) ? list.filter(v => v !== value) : [...list, value]; }
+  summarize(list: string[], all: string, show: (v: string) => string = v => v) {
+    return list.length === 0 ? all : list.length === 1 ? show(list[0]) : `${list.length} seleccionados`;
+  }
+  personLabel = (v: string) => v === '-' ? 'Sin responsable' : v;
+  priorityLabel = (v: string) => v;
+
+  isChecked(row: Row) { return this.checked().has(row.number); }
+  check(row: Row) {
+    this.checked.update(c => { const n = new Set(c); if (!n.delete(row.number)) n.add(row.number); return n; });
+  }
+  checkAll() {
+    this.checked.set(this.allChecked() ? new Set() : new Set(this.visible().map(i => i.row.number)));
+  }
+  uncheckAll() { this.checked.set(new Set()); this.confirmDelete.set(null); }
+
+  askDelete(numbers: string[]) { this.confirmDelete.set(numbers); }
+  doDelete() {
+    const numbers = this.confirmDelete();
+    if (!numbers?.length) return;
+    this.run(async () => {
+      if (numbers.length === 1) await firstValueFrom(this.http.delete(`${this.base}/${encodeURIComponent(numbers[0])}`));
+      else await firstValueFrom(this.http.post(`${this.base}/bulk-delete`, { numbers }));
+      this.confirmDelete.set(null);
+      this.checked.update(c => new Set([...c].filter(n => !numbers.includes(n))));
+      if (this.selected() && numbers.includes(this.selected()!)) this.selected.set(null);
+      await this.load();
+      this.success.set(numbers.length === 1 ? `Incidente ${numbers[0]} eliminado.` : `${numbers.length} incidentes eliminados.`);
+    });
+  }
+
+  /** Aplica a todos los marcados solo lo que se haya llenado en la barra. */
+  bulkApply() {
+    const numbers = this.selectedNumbers();
+    const edit: Record<string, unknown> = {};
+    if (this.bulkStatus) edit['status'] = this.bulkStatus;
+    if (this.bulkPriority !== null) edit['priority'] = this.bulkPriority;
+    if (this.bulkResponsible === 'none') edit['assignee'] = '';
+    else if (this.bulkResponsible) edit['memberId'] = Number(this.bulkResponsible);
+    if (this.bulkComment.trim()) edit['comment'] = this.bulkComment;
+    if (!numbers.length || !Object.keys(edit).length) { this.error.set('Elige al menos un cambio para aplicar.'); return; }
+    this.run(async () => {
+      await firstValueFrom(this.http.post(`${this.base}/bulk-edit`, { numbers, edit }));
+      this.bulkStatus = ''; this.bulkPriority = null; this.bulkResponsible = ''; this.bulkComment = '';
+      this.checked.set(new Set());
+      await this.load();
+      this.success.set(`${numbers.length} incidente(s) actualizados.`);
+    });
+  }
   order(by: Sort) { this.sort.update(s => ({ by, desc: s.by === by ? !s.desc : by === 'openedAt' })); }
   clear() {
     this.quick.set('OPEN');
-    for (const f of [this.status, this.priorityFilter, this.person, this.from, this.to, this.search]) f.set('');
+    for (const f of [this.status, this.priorityFilter, this.person]) f.set([]);
+    for (const f of [this.from, this.to, this.search]) f.set('');
   }
   /** "vence en 2 d" o "vencido hace 5 h" para los abiertos con plazo. */
   remaining(row: Row) {

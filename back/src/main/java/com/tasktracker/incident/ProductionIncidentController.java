@@ -25,6 +25,16 @@ public class ProductionIncidentController {
         service.edit(number, edit);
         return ResponseEntity.noContent().build();
     }
+    @DeleteMapping("/{number}") public ResponseEntity<Void> delete(@PathVariable String number) {
+        service.delete(List.of(number));
+        return ResponseEntity.noContent().build();
+    }
+    @PostMapping("/bulk-edit") public Map<String, Integer> bulkEdit(@RequestBody ProductionIncidentService.Bulk request) {
+        return Map.of("updated", service.editAll(request));
+    }
+    @PostMapping("/bulk-delete") public Map<String, Integer> bulkDelete(@RequestBody Map<String, List<String>> request) {
+        return Map.of("deleted", service.delete(request.get("numbers")));
+    }
     @PostMapping("/preview") public ProductionIncidentService.Preview preview(@RequestParam MultipartFile file) throws IOException {
         try (var stream = file.getInputStream()) { return service.preview(stream); }
     }
