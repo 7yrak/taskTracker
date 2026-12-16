@@ -4,9 +4,16 @@
       <h1 class="page-title">Equipo</h1>
       <p class="page-subtitle">Busca, identifica y gestiona a cada miembro por rol y carga de trabajo.</p>
     </div>
-    <button mat-flat-button color="primary" class="add-member-btn" (click)="openCreate()">
-      <mat-icon>person_add</mat-icon> Agregar miembro
-    </button>
+    <div class="header-actions">
+      @if (auth.isAdmin()) {
+        <button mat-stroked-button type="button" class="import-members-btn" (click)="openImport()">
+          <mat-icon>upload_file</mat-icon> Cargar desde Excel
+        </button>
+      }
+      <button mat-flat-button color="primary" class="add-member-btn" (click)="openCreate()">
+        <mat-icon>person_add</mat-icon> Agregar miembro
+      </button>
+    </div>
   </div>
 
   <div class="team-toolbar">

@@ -3,7 +3,13 @@ package com.tasktracker.controller;
 import com.tasktracker.dto.MemberUsageDTO;
 import com.tasktracker.dto.TeamMemberDTO;
 import com.tasktracker.dto.TeamMemberRequest;
+import com.tasktracker.service.TeamBulkLoadService;
 import com.tasktracker.service.TeamMemberService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +23,27 @@ import java.util.List;
 public class TeamMemberController {
 
     private final TeamMemberService memberService;
+    private final TeamBulkLoadService bulkLoad;
+
+    @GetMapping("/import/template")
+    public ResponseEntity<byte[]> importTemplate() throws IOException {
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"plantilla-equipo.xlsx\"")
+            .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .body(bulkLoad.template());
+    }
+
+    @PostMapping(value = "/import/preview", consumes = "multipart/form-data")
+    public TeamBulkLoadService.Preview importPreview(@RequestParam("file") MultipartFile file) {
+        return bulkLoad.preview(file);
+    }
+
+    @PostMapping(value = "/import/apply", consumes = "multipart/form-data")
+    public TeamBulkLoadService.Result importApply(@RequestParam("file") MultipartFile file,
+            @RequestParam(value = "skipInvalid", defaultValue = "false") boolean skipInvalid,
+            @RequestParam(value = "addToRoster", defaultValue = "false") boolean addToRoster) {
+        return bulkLoad.apply(file, skipInvalid, addToRoster);
+    }
 
     @GetMapping
     public List<TeamMemberDTO> getAll() {

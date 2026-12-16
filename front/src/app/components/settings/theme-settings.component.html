@@ -1,0 +1,99 @@
+<p class="hint">
+  Los cambios se aplican a todos los usuarios. Para cada color se calculan solos el fondo suave, el borde y un texto legible
+  (contraste mínimo 4,5:1); si un color elegido no alcanza, se ajusta automáticamente y se avisa.
+</p>
+@if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+@if (message()) { <p role="status" class="notice">{{ message() }}</p> }
+
+<div class="theme-grid">
+  <div class="editors">
+    @for (group of groups; track group.id) {
+      <fieldset>
+        <legend>{{ group.title }}</legend>
+        <p class="hint">{{ group.hint }}</p>
+        @for (token of group.tokens; track token.id) {
+          <div class="token" [class.changed]="changed(token)">
+            <div class="token-main">
+              <input type="color" [id]="'c-' + token.id" [value]="value(token)" (input)="pick(token, $any($event.target).value)"
+                     [attr.aria-label]="token.label" [disabled]="busy()">
+              <label [for]="'h-' + token.id" class="token-name">
+                <strong>{{ token.label }}</strong>
+                <small>{{ token.usage }}</small>
+              </label>
+              <input type="text" class="hex" [id]="'h-' + token.id" maxlength="7" spellcheck="false" autocomplete="off"
+                     [value]="shown(token)" (input)="type(token, $any($event.target).value)"
+                     [attr.aria-invalid]="shown(token) !== value(token)" [disabled]="busy()"
+                     [attr.aria-label]="'Código del color ' + token.label">
+              <button type="button" class="link" (click)="restore(token)" [disabled]="busy() || !changed(token)"
+                      [attr.aria-label]="'Restaurar ' + token.label">Restaurar</button>
+            </div>
+            @for (check of checks()[token.id]; track check.label) {
+              <p class="check" [class.bad]="!check.ok" [class.adjusted]="check.note">
+                <span aria-hidden="true">{{ check.ok ? (check.note ? '↺' : '✓') : '⚠' }}</span>
+                {{ check.label }}: {{ check.ratio }}:1 (mínimo {{ check.min }}:1){{ check.note ? ' · ' + check.note : '' }}
+              </p>
+            }
+          </div>
+        }
+        @if (group.id === 'legend') {
+          <p class="hint">
+            Colores de ausencias y estados de proyecto:
+            <button type="button" class="link" (click)="goto.emit('ABSENCE_TYPE')">Tipos de ausencia</button> ·
+            <button type="button" class="link" (click)="goto.emit('PROJECT_STATUS')">Estados de proyecto</button>
+          </p>
+        }
+      </fieldset>
+    }
+
+    <div class="actions">
+      <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty()">Guardar colores</button>
+      <button type="button" (click)="discard()" [disabled]="busy() || !dirty()">Descartar cambios</button>
+      @if (!confirmingReset()) {
+        <button type="button" (click)="confirmingReset.set(true)" [disabled]="busy() || !customized()">Restaurar valores de fábrica</button>
+      } @else {
+        <span class="confirm" role="alert">¿Volver a los colores de fábrica para todos?
+          <button type="button" class="primary" (click)="resetAll()" [disabled]="busy()">Sí, restaurar</button>
+          <button type="button" (click)="confirmingReset.set(false)">Cancelar</button>
+        </span>
+      }
+    </div>
+    @if (dirty()) { <p class="hint">Hay cambios sin guardar{{ problems() ? ' · ' + problems() + ' color(es) se ajustarán por contraste' : '' }}.</p> }
+  </div>
+
+  <aside class="preview" [style]="previewVars()" aria-label="Vista previa de los colores">
+    <h3>Vista previa ({{ dark() ? 'modo oscuro' : 'modo claro' }})</h3>
+    <div class="mock-header">
+      <strong>TaskTracker</strong>
+      <span class="mock-link">Dashboard</span>
+      <span class="mock-link active">Tareas</span>
+      <span class="mock-link">Capacidad</span>
+    </div>
+    <div class="mock-body">
+      <p class="mock-title">Botones y enlaces</p>
+      <button type="button" class="mock-button" tabindex="-1">Guardar</button>
+      <a class="mock-anchor" tabindex="-1">Ver detalle</a>
+
+      <p class="mock-title">Estados de tarea</p>
+      <div class="chips">
+        <span class="status-chip TODO">Pendiente</span>
+        <span class="status-chip IN_PROGRESS">En progreso</span>
+        <span class="status-chip IN_REVIEW">En revisión</span>
+        <span class="status-chip DONE">Completada</span>
+        <span class="status-chip BLOCKED">Bloqueada</span>
+      </div>
+      <p class="mock-title">Prioridades</p>
+      <div class="chips">
+        <span class="priority-chip LOW">Baja</span>
+        <span class="priority-chip MEDIUM">Media</span>
+        <span class="priority-chip HIGH">Alta</span>
+        <span class="priority-chip CRITICAL">Crítica</span>
+      </div>
+      <p class="mock-title">Leyenda de Disponibilidad</p>
+      <div class="legend-mock">
+        <span><i class="tag holiday">F</i>Feriado</span>
+        <span><i class="dot off"></i>No laborable</span>
+        <span><i class="dot over"></i>Sobrecarga</span>
+      </div>
+    </div>
+  </aside>
+</div>

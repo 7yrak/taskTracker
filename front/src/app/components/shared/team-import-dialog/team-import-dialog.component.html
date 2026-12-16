@@ -1,0 +1,66 @@
+<h2 mat-dialog-title>Cargar equipo desde Excel</h2>
+<mat-dialog-content>
+  @if (result) {
+    <p role="status">
+      <strong>{{ result.created }} persona(s) creada(s)</strong>@if (result.skippedExisting) {, {{ result.skippedExisting }} ya existían}@if (result.skippedInvalid) {, {{ result.skippedInvalid }} con errores sin cargar}@if (result.addedToRoster) {, {{ result.addedToRoster }} agregada(s) al planificador de Disponibilidad}.
+    </p>
+    @for (w of result.warnings; track w) { <p class="warning">{{ w }}</p> }
+  } @else {
+    <p class="hint">Descarga la plantilla, escribe una persona por fila (nombre, correo y rol) y cárgala. Antes de crear nada podrás revisarla. Las personas que ya existen no se modifican.</p>
+    <div class="steps">
+      <button mat-stroked-button type="button" (click)="download()" [disabled]="busy"><mat-icon>download</mat-icon> Descargar plantilla</button>
+      <input #picker type="file" accept=".xlsx" hidden (change)="load($event)" />
+      <button mat-stroked-button type="button" (click)="picker.click()" [disabled]="busy"><mat-icon>upload</mat-icon> Cargar planilla</button>
+      @if (fileName) { <span class="hint">{{ fileName }}</span> }
+    </div>
+    @if (busy) { <p role="status">Procesando…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (preview; as p) {
+      <p>
+        <strong>{{ p.toCreate }}</strong> se crearán · {{ p.existing }} ya existen
+        @if (p.withErrors) { · <span class="error">{{ p.withErrors }} con errores</span> }
+        · máximo {{ p.maxRows }} por carga
+      </p>
+      @if (p.withErrors) {
+        <label class="check">
+          <input type="checkbox" [checked]="skipInvalid" (change)="skipInvalid = !skipInvalid" />
+          Cargar solo las filas válidas (si no, no se crea a nadie hasta corregir la planilla)
+        </label>
+      }
+      @if (data.roster) {
+        <label class="check">
+          <input type="checkbox" [checked]="addToRoster" (change)="addToRoster = !addToRoster" />
+          Agregar a estas personas al planificador de Disponibilidad
+        </label>
+      }
+      <div class="preview" tabindex="0" aria-label="Revisión de la planilla">
+        <table>
+          <thead><tr><th>Fila</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Resultado</th></tr></thead>
+          <tbody>
+            @for (r of p.rows; track r.line) {
+              <tr [class.bad]="r.status === 'ERROR'" [class.skip]="r.status === 'EXISTS' || r.status === 'INACTIVE_EXISTS'">
+                <td>{{ r.line }}</td>
+                <td>{{ r.name || '—' }}</td>
+                <td>{{ r.email || '—' }}</td>
+                <td>{{ r.role || '—' }}</td>
+                <td>
+                  {{ statusText(r.status) }}
+                  @for (e of r.errors; track e) { <small class="error">{{ e }}</small> }
+                  @for (w of r.warnings; track w) { <small class="warning">{{ w }}</small> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="close()" [disabled]="busy">{{ result ? 'Cerrar' : 'Cancelar' }}</button>
+  @if (!result) {
+    <button mat-flat-button type="button" (click)="confirm()" [disabled]="!canConfirm">
+      Confirmar carga{{ preview && preview.toCreate ? ' (' + preview.toCreate + ')' : '' }}
+    </button>
+  }
+</mat-dialog-actions>

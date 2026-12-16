@@ -1,0 +1,13 @@
+.hint { color: var(--text-secondary); }
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.error { color: var(--red-text); }
+.warning { color: var(--amber-text); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.preview { max-height: 44vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
+th, td { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+th { position: sticky; top: 0; background: var(--bg-surface); }
+small { display: block; }
+tr.bad { background: var(--red-soft); }
+tr.skip { color: var(--text-secondary); }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin-top: 2px; }

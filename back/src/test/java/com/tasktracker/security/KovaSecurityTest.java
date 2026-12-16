@@ -140,6 +140,8 @@ class KovaSecurityTest {
   }
  }
  @Test void adminOnlyRulesLeaveReadsAndSingleEditsOpen() {
+  assertTrue(KovaSecurity.GrantFilter.adminOnly("POST","/api/members/import/preview"));
+  assertTrue(KovaSecurity.GrantFilter.adminOnly("POST","/api/members/import/apply"));
   assertFalse(KovaSecurity.GrantFilter.adminOnly("GET","/api/members"));
   assertFalse(KovaSecurity.GrantFilter.adminOnly("DELETE","/api/tasks/5"));
   assertFalse(KovaSecurity.GrantFilter.adminOnly("PATCH","/api/tasks/bulk"));

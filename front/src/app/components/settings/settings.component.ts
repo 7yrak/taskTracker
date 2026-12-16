@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../config/api.config';
 import { CatalogOption, CatalogService } from '../../services/catalog.service';
 import { REGIONS } from '../../shared/regions';
+import { KovaAuth } from '../../core/kova-auth';
+import { ThemeSettingsComponent } from './theme-settings.component';
 
 interface Section { id: string; title: string; hint: string; color?: boolean; letter?: boolean }
 interface Holiday { date: string; region: string; label: string; manual: boolean }
@@ -13,14 +15,15 @@ interface Setup { today: string; projects: { id: number; name: string; effortMin
 
 const FIXED = 'Puedes agregar valores. Los que trae el sistema se renombran, ordenan u ocultan, pero no se borran.';
 
-@Component({ selector: 'app-settings', imports: [FormsModule], templateUrl: './settings.component.html', styleUrl: './settings.component.scss' })
+@Component({ selector: 'app-settings', imports: [FormsModule, ThemeSettingsComponent], templateUrl: './settings.component.html', styleUrl: './settings.component.scss' })
 export class SettingsComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(KovaAuth);
   private readonly catalogs = inject(CatalogService);
   private readonly capacity = `${API_BASE_URL}/capacity`;
 
-  readonly sections: { group: string; items: Section[] }[] = [
+  private readonly allSections: { group: string; items: Section[] }[] = [
     { group: 'Proyectos y tareas', items: [
       { id: 'PROJECT_STATUS', title: 'Estados de proyecto', hint: `${FIXED} Un estado nuevo cuenta como proyecto activo.`, color: true },
       { id: 'TASK_STATUS', title: 'Estados de tarea', hint: `${FIXED} Un estado nuevo cuenta como tarea sin terminar.` },
@@ -36,11 +39,22 @@ export class SettingsComponent implements OnInit {
       { id: 'holidays', title: 'Feriados excepcionales', hint: 'Los feriados de Chile se calculan solos. Aquí van solo los extraordinarios, como elecciones.' },
       { id: 'hours', title: 'Horas por proyecto', hint: 'Horas totales y fecha de inicio que usa Capacidad para el avance y el término estimado.' },
     ] },
+    { group: 'Apariencia', items: [
+      { id: 'theme', title: 'Colores y marca', hint: '' },
+    ] },
   ];
+  /** Apariencia es global: solo la ven quienes pueden cambiarla. */
+  readonly sections = this.allSections.filter(g => g.group !== 'Apariencia' || this.auth.isAdmin());
   readonly days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   readonly regions = REGIONS;
 
   readonly section = signal<Section>(this.sections[0].items[0]);
+
+  openById(id: string) {
+    const target = this.sections.flatMap(g => g.items).find(s => s.id === id);
+    if (target) return this.open(target);
+    return undefined;
+  }
   readonly error = signal('');
   readonly message = signal('');
   readonly busy = signal(false);
@@ -55,7 +69,7 @@ export class SettingsComponent implements OnInit {
 
   ngOnInit() { void this.open(this.section()); }
 
-  isCatalog() { return !['week', 'holidays', 'hours'].includes(this.section().id); }
+  isCatalog() { return !['week', 'holidays', 'hours', 'theme'].includes(this.section().id); }
   weekTotal() { return Math.round(this.week.reduce((total, hours) => total + (Number(hours) || 0), 0) * 100) / 100; }
   regionName(code: string) { return code === 'CL' ? 'Todo Chile' : this.regions.find(r => r[0] === code)?.[1] ?? code; }
 
@@ -142,6 +156,7 @@ export class SettingsComponent implements OnInit {
 
   private async read() {
     const id = this.section().id;
+    if (id === 'theme') return;
     if (id === 'week') {
       const minutes = await firstValueFrom(this.http.get<number[]>(`${this.capacity}/default-week`));
       this.week = minutes.map(value => value / 60);

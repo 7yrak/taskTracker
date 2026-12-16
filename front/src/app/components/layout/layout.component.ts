@@ -53,6 +53,7 @@ export class LayoutComponent {
   constructor() {
     if (this.kova.pilot) this.catalogs.ready.set(true);
     else void this.catalogs.load();
+    void this.theme.load();
   }
 
   isTasksRoute(): boolean {

@@ -54,10 +54,13 @@ const tasks = [
     hasChildren: false,
   },
 ];
-function fixture(u) {
+// Colores personalizados que se prueban en las rutas «-custom»: deben seguir cumpliendo contraste.
+const customTheme = { accent: '#0A5F3C', header: '#17344A', red: '#B00020', blue: '#1D4ED8', holiday: '#7C3AED', overload: '#FFB4B4' };
+function fixture(u, custom) {
   const a = u.pathname;
   let json;
-  if (a.endsWith('/auth/session')) json = { username: 'demo', legacyUserId: '1' };
+  if (a.endsWith('/theme')) json = custom ? customTheme : {};
+  else if (a.endsWith('/auth/session')) json = { username: 'demo', legacyUserId: '1' };
   else if (a.endsWith('/detail'))
     json = { project: projects[0], tasks, members: people, overtime: [] };
   else if (a.endsWith('/tasks')) json = tasks;
@@ -184,7 +187,7 @@ function smallTargets() {
         : [e.outerHTML.slice(0, 130) + ' ' + width + 'x' + height];
     });
 }
-async function check(browser, route, width, theme) {
+async function check(browser, route, width, theme, custom = false) {
   const mobile = width === 390;
   const context = await browser.newContext({
     viewport: { width, height: mobile ? 844 : 920 },
@@ -210,7 +213,7 @@ async function check(browser, route, width, theme) {
         u.pathname === '/tasktracker/auth/session' ||
         u.pathname.startsWith('/tasktracker-api/')
       ) {
-        const json = fixture(u);
+        const json = fixture(u, custom);
         if (json !== undefined && r.request().method() === 'GET') {
           responses.add(u.pathname.split('/').pop());
           return r.fulfill({ json });
@@ -245,8 +248,14 @@ async function check(browser, route, width, theme) {
       errors.push('Pantalla incorrecta: ' + page.url());
     if ((await page.locator('body.dark-theme').count()) !== Number(theme === 'dark'))
       errors.push('Tema incorrecto');
+    if (custom && route === 'settings') {
+      await page.getByRole('button', { name: 'Colores y marca' }).click();
+      await page.locator('app-theme-settings .preview').waitFor();
+    }
+    if (custom && !(await page.evaluate(() => document.body.style.getPropertyValue('--accent'))))
+      errors.push('Los colores personalizados no se aplicaron');
     await page.evaluate(() => document.fonts.ready.then(() => true));
-    const name = route.replace('/', '-') + '-' + width + '-' + theme;
+    const name = route.replace('/', '-') + '-' + width + '-' + theme + (custom ? '-custom' : '');
     await page.screenshot({
       path: 'visual-results/' + name + '.png',
       fullPage: true,
@@ -278,6 +287,10 @@ async function check(browser, route, width, theme) {
           'settings',
         ])
           await check(browser, route, width, theme);
+    for (const width of [390, 1440])
+      for (const theme of ['light', 'dark'])
+        for (const route of ['tasks', 'dashboard', 'capacity', 'settings'])
+          await check(browser, route, width, theme, true);
   } finally {
     await browser.close();
   }
