@@ -1,4 +1,7 @@
 import { ABSENCE_TYPES } from '../../services/catalog.service';
+import { MatDialog } from '@angular/material/dialog';
+import { KovaAuth } from '../../core/kova-auth';
+import { TeamImportDialogComponent } from '../shared/team-import-dialog/team-import-dialog.component';
 import { REGIONS } from '../../shared/regions';
 import { Component, ChangeDetectorRef, ElementRef, HostListener, Injector, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -33,6 +36,8 @@ const longMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agos
 export class CapacityComponent {
     private readonly http=inject(HttpClient);
     private readonly cdr=inject(ChangeDetectorRef);
+    private readonly dialog=inject(MatDialog);
+    readonly auth=inject(KovaAuth);
     private readonly api=API_BASE_URL+'/capacity';
     private req=0;
     view:View='daily'; readonly now=signal(''); readonly loading=signal(false);
@@ -215,6 +220,13 @@ export class CapacityComponent {
         const person=this.board()?.people.find(p=>p.member.id===s.memberId);if(!person)return;
         const lo=Math.min(s.a,s.b),hi=Math.max(s.a,s.b);
         void this.openRange(person.member,person.days[lo].date,person.days[hi].date);
+    }
+    /** Carga el equipo desde Excel y, por defecto, lo deja en el planificador. Al cerrar se vuelve a leer todo. */
+    importTeam(){
+        this.dialog.open(TeamImportDialogComponent,{width:'900px',maxWidth:'96vw',data:{roster:true}}).afterClosed().subscribe(changed=>{
+            if(!changed)return;
+            void firstValueFrom(this.http.get<Setup>(this.api+'/setup')).then(setup=>this.people.set(setup.people)).catch(()=>undefined).then(()=>this.reload());
+        });
     }
     addPerson(){
         if(!this.newPerson)return;

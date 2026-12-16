@@ -13,7 +13,7 @@ Solo OWNER y ADMIN (`GrantFilter.adminOnly`):
 - Borrado masivo (`POST /api/tasks/bulk-delete`) y borrar todas las tareas (`DELETE /api/tasks`).
 - Aplicar una carga masiva (`POST /api/tasks/import/apply`, `POST /api/overtime/import/excel`). La vista previa queda abierta.
 - Borrar un proyecto (`DELETE /api/projects/{id}`).
-- Cualquier cambio en Equipo (`/api/members`: crear, editar, dar de baja, reactivar, borrar).
+- Cualquier cambio en Equipo (`/api/members`: crear, editar, dar de baja, reactivar, borrar, y la carga desde Excel). El tema de colores no existe en KOVA.
 
 Un rechazo por rol responde 403 con la cabecera `X-TaskTracker-Denied: role` y un `message`. La interfaz muestra el mensaje
 y **no** cierra la sesión (`endsKovaSession` en `front/src/app/core/kova-auth.ts`). Los demás 401/403 sí la cierran.

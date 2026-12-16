@@ -18,6 +18,8 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MemberService } from '../../services/member.service';
 import { Member, MemberUsage } from '../../models/member.model';
+import { KovaAuth } from '../../core/kova-auth';
+import { TeamImportDialogComponent } from '../shared/team-import-dialog/team-import-dialog.component';
 import { MemberDialogComponent } from '../shared/member-dialog/member-dialog.component';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
 import { MemberOffboardDialogComponent } from '../shared/member-offboard-dialog/member-offboard-dialog.component';
@@ -61,6 +63,7 @@ export class TeamComponent {
   private memberService = inject(MemberService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
+  readonly auth = inject(KovaAuth);
 
   private refresh$ = new Subject<void>();
   searchTerm = signal('');
@@ -114,6 +117,11 @@ export class TeamComponent {
   });
 
   displayedColumns = ['member', 'role', 'projects', 'tasks', 'actions'];
+
+  openImport() {
+    this.dialog.open(TeamImportDialogComponent, { width: '900px', maxWidth: '96vw', data: { roster: false } })
+      .afterClosed().subscribe(changed => { if (changed) this.refresh$.next(); });
+  }
 
   openCreate() {
     this.dialog.open(MemberDialogComponent, { width: '440px', data: null })

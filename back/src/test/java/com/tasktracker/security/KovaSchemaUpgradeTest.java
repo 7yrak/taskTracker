@@ -34,6 +34,8 @@ class KovaSchemaUpgradeTest {
  @Autowired DataSource dataSource;
  @Autowired TeamMemberService members;
  @Autowired TaskBulkLoadService bulkLoad;
+ @Autowired com.tasktracker.service.TeamBulkLoadService teamLoad;
+ @Autowired org.springframework.context.ApplicationContext context;
 
  private boolean exists(String table) throws SQLException {
   try(var c=dataSource.getConnection();var rs=c.getMetaData().getTables(null,null,table.toUpperCase(),null)){return rs.next();}
@@ -53,6 +55,27 @@ class KovaSchemaUpgradeTest {
  @Test void bulkLoadTemplateWorksWithoutTheConfigurationTables() throws Exception {
   assertFalse(exists("catalog_option"));
   assertTrue(bulkLoad.template().length>0);
+ }
+
+ @Test void teamLoadWorksInKovaWithoutRoleCatalogOrPlanner() throws Exception {
+  var out=new java.io.ByteArrayOutputStream();
+  try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(teamLoad.template()))){
+   var row=book.getSheet("Equipo").createRow(1);
+   row.createCell(0).setCellValue("Persona KOVA");row.createCell(1).setCellValue("kova-carga@example.test");row.createCell(2).setCellValue("Analista");
+   book.write(out);
+  }
+  var file=new org.springframework.mock.web.MockMultipartFile("file","equipo.xlsx","application/octet-stream",out.toByteArray());
+  assertEquals(1,teamLoad.preview(file).toCreate());
+  var result=teamLoad.apply(file,false,true);
+  assertEquals(1,result.created());
+  assertEquals(0,result.addedToRoster());
+  assertTrue(members.findAll().stream().anyMatch(m->"Analista".equals(m.role())));
+  assertFalse(exists("catalog_option"));
+ }
+
+ @Test void colorThemeDoesNotExistInKova() throws Exception {
+  assertEquals(0,context.getBeanNamesForType(com.tasktracker.config.ThemeController.class).length);
+  assertFalse(exists("app_theme"));
  }
 
  @Test void noModuleOutsideKovaCreatesSchemaHere() throws Exception {

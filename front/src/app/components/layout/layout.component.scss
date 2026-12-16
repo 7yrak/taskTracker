@@ -22,8 +22,10 @@
   gap: 16px;
   min-height: 64px;
   padding: 10px 20px;
-  background: var(--bg-card);
-  border-bottom: var(--border-width) solid var(--border);
+  // Con un encabezado personalizado, los botones de texto del menú toman el color legible calculado.
+  --mat-button-text-label-text-color: var(--header-label, var(--accent-text));
+  background: var(--header-bg);
+  border-bottom: var(--border-width) solid var(--header-border);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -65,7 +67,7 @@
   height: 38px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: var(--header-fg);
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -80,14 +82,14 @@
   }
 
   &:hover {
-    background: var(--bg-surface-2);
-    color: var(--text-primary);
+    background: var(--header-hover);
+    color: var(--header-fg-strong);
   }
 
   &.active-link {
-    background: var(--bg-surface-2);
+    background: var(--header-hover);
     border-bottom: 3px solid var(--signal);
-    color: var(--text-primary);
+    color: var(--header-fg-strong);
     font-weight: 600;
 
     mat-icon {
@@ -104,13 +106,13 @@
 }
 
 .theme-toggle {
-  color: var(--text-secondary);
+  color: var(--header-fg);
   border-radius: var(--radius-sm);
   transition: background var(--transition), color var(--transition);
 
   &:hover {
-    background: var(--bg-surface-2);
-    color: var(--text-primary);
+    background: var(--header-hover);
+    color: var(--header-fg-strong);
   }
 }
 

@@ -15,8 +15,9 @@
       <div class="tools people-bar">
         <label>Agregar persona <select [(ngModel)]="newPerson"><option [ngValue]="0">Elegir del equipo…</option>@for(m of ov.others;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
         <button class="primary" (click)="addPerson()" [disabled]="working()||!newPerson">Agregar</button>
+        @if(auth.isAdmin()){<button type="button" (click)="importTeam()" [disabled]="working()">Cargar equipo desde Excel</button>}
         @if(!ov.others.length&&ov.people.length){<small>Todo el equipo ya está en el planificador.</small>}
-        @if(!ov.people.length){<small>Aún no hay personas. Agrega a quienes quieres planificar, una a una.</small>}
+        @if(!ov.people.length){<small>Aún no hay personas. Agrégalas una a una{{auth.isAdmin()?' o con «Cargar equipo desde Excel»':''}}.</small>}
       </div>
     }
   }
@@ -138,7 +139,7 @@
         @for(p of b.people;track p.member.id){<tr><th class="person">{{p.member.name}}</th>@for(n of months;track n;let i=$index){@let t=totals(p.days,i+1);<td [class.over]="t.overload"><small>{{hours(t.assigned)}} / {{hours(t.available)}}</small><div>{{hours(t.free)}} libres</div>@if(t.overload){<div>Exceso {{hours(t.overload)}}</div>}@for(x of awayTotals(p,i+1);track x.kind){<div [title]="kindName(x.kind)"><span class="tag" [style.--kind]="kindColor(x.kind)" [style.--ink]="kindInk(x.kind)">{{kindCode(x.kind)}}</span>{{x.days}} d</div>}</td>}</tr>}
       </tbody></table></div>
     }
-    @if(!b.people.length){<p>No hay personas para mostrar. Agrégalas con «Agregar persona» en Equipo por día o Disponibilidad.</p>}
+    @if(!b.people.length){<p>No hay personas para mostrar. Agrégalas con «Agregar persona»{{auth.isAdmin()?' o «Cargar equipo desde Excel»':''}} en Equipo por día o Disponibilidad.</p>}
   }
   @if(drawer){
     <section #panel class="drawer" aria-label="Editar capacidad">

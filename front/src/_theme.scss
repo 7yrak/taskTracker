@@ -159,3 +159,13 @@ body.dark-theme {
   --gray-border:    rgba(148,163,184,0.30);
   --gray-text:      #CBD5E1;
 }
+
+// ══ ENCABEZADO Y LEYENDA ══════════════════════════════════════════════════════
+// Variables que Configuración › Apariencia puede sobrescribir (ver core/theme-tokens.ts).
+:root, body.dark-theme {
+  --header-bg:        var(--bg-card);
+  --header-fg:        var(--text-secondary);
+  --header-fg-strong: var(--text-primary);
+  --header-hover:     var(--bg-surface-2);
+  --header-border:    var(--border);
+}

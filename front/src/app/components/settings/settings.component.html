@@ -12,9 +12,13 @@
 
     <section class="panel">
       <h2>{{ section().title }}</h2>
-      <p class="hint">{{ section().hint }}</p>
+      @if (section().id !== 'theme') { <p class="hint">{{ section().hint }}</p> }
       @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
       @if (message()) { <p role="status" class="notice">{{ message() }}</p> }
+
+      @if (section().id === 'theme') {
+        <app-theme-settings (goto)="openById($event)" />
+      }
 
       @if (isCatalog()) {
           <div class="add">

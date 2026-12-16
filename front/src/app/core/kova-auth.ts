@@ -1,7 +1,7 @@
 import {isKovaInstancePath} from './instance-path';
 import { DOCUMENT } from '@angular/common';
 import { HttpBackend, HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
@@ -13,6 +13,8 @@ export class KovaAuth {
   private readonly http = inject(HttpClient);
   readonly pilot = isKovaInstancePath(new URL(this.document.baseURI).pathname);
   readonly account = signal<KovaSession | null>(null);
+  /** Instalación local: único propietario, siempre administra. En KOVA depende del rol del permiso (OWNER/ADMIN). */
+  readonly isAdmin = computed(() => !this.pilot || ['OWNER', 'ADMIN'].includes(this.account()?.role ?? ''));
   private readonly base = new URL('./', this.document.baseURI);
   endpoint(path: string) { return new URL(path, this.base).toString(); }
   session() {

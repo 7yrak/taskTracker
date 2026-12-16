@@ -32,13 +32,13 @@ table.grid th.name strong{display:block}table.grid th.name small{display:block;f
 table.grid th.name button{min-height:44px;margin-top:4px;padding:2px 6px;font-size:.72rem}
 .cell{min-width:26px;width:26px;height:44px;cursor:crosshair;background-clip:padding-box}
 .cell:hover{outline:2px solid var(--text-primary);outline-offset:-2px}
-.cell.off{background:repeating-linear-gradient(135deg,var(--bg-surface),var(--bg-surface) 4px,var(--border) 4px,var(--border) 8px)!important}
-.cell.over{outline:2px solid var(--red-text);outline-offset:-2px}
+.cell.off{background:repeating-linear-gradient(135deg,var(--bg-surface),var(--bg-surface) 4px,var(--legend-nonworking,var(--border)) 4px,var(--legend-nonworking,var(--border)) 8px)!important}
+.cell.over{outline:2px solid var(--legend-overload,var(--red-text));outline-offset:-2px}
 .cell.sel{outline:2px dashed var(--text-primary);outline-offset:-2px;filter:brightness(.9)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 10px;font-size:.85rem}
 .legend span,.seg{display:inline-flex;align-items:center;gap:6px}.seg{display:flex;margin:3px 0}
 .dot{display:inline-block;width:12px;height:12px;border-radius: var(--radius-sm);flex:none;margin-right:4px;background:var(--border)}
-.dot.off{background:repeating-linear-gradient(135deg,var(--bg-surface),var(--bg-surface) 3px,var(--border) 3px,var(--border) 6px)}.dot.over{background:transparent;border:2px solid var(--red-text);box-sizing:border-box}
+.dot.off{background:repeating-linear-gradient(135deg,var(--bg-surface),var(--bg-surface) 3px,var(--legend-nonworking,var(--border)) 3px,var(--legend-nonworking,var(--border)) 6px)}.dot.over{background:transparent;border:2px solid var(--legend-overload,var(--red-text));box-sizing:border-box}
 .avail td,.avail th{vertical-align:top;white-space:normal}.avail td .seg{white-space:nowrap}
 .pill{padding:3px 9px;border-radius: var(--radius-md);background:var(--red-soft);color:var(--red-text);font-size:.8rem;white-space:nowrap}.pill.free{background:var(--green-soft);color:var(--green-text)}.pill.part{background:var(--amber-soft);color:var(--amber-text)}
 .bar{width:140px;height:10px;background:var(--bg-surface-2);border-radius: var(--radius-sm);overflow:hidden}.bar span{display:block;height:100%}
@@ -50,8 +50,8 @@ table.grid th.name button{min-height:44px;margin-top:4px;padding:2px 6px;font-si
 .cell .code{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.8rem;color:var(--ink,var(--on-signal));pointer-events:none}
 .cell:not(.away) .code{inset:auto 0 0 0;background:var(--kind);font-size:.65rem}
 .absence-form{align-items:flex-end}
-[data-kind=FERIADO]{--kind:var(--blue-soft);--ink:var(--blue-text)}
-.cell.holiday{background:var(--bg-surface-2)!important}.cell.holiday .code{inset:0;background:var(--blue-soft);color:var(--blue-text);font-size:.8rem}
+[data-kind=FERIADO]{--kind:var(--legend-holiday-bg,var(--blue-soft));--ink:var(--legend-holiday-text,var(--blue-text))}
+.cell.holiday{background:var(--bg-surface-2)!important}.cell.holiday .code{inset:0;background:var(--legend-holiday-bg,var(--blue-soft));color:var(--legend-holiday-text,var(--blue-text));font-size:.8rem}
 .holidays{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px;margin:8px 0}.holidays span{display:flex;align-items:center;gap:6px;font-size:.9rem}
 .pill.away{background:var(--amber-soft);color:var(--amber-text)}.avail td small{display:block}
 .avail td:nth-child(3),.avail td:nth-child(4){white-space:nowrap}.avail td .seg{white-space:normal;min-width:190px}

@@ -61,13 +61,13 @@ import { CommonModule } from '@angular/common';
     .logo-word-task {
       font-weight: 800;
       font-size: inherit;
-      color: var(--text-primary);
+      color: var(--header-fg-strong, var(--text-primary));
     }
 
     .logo-word-tracker {
       font-weight: 400;
       font-size: inherit;
-      color: var(--accent);
+      color: var(--header-label, var(--accent));
     }
 
     /* On dark backgrounds */
