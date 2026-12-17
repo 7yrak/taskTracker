@@ -60,6 +60,7 @@
     <div class="tools absence-form">
       <label>Persona <select [(ngModel)]="absencePerson"><option [ngValue]="0">Elegir…</option>@for(m of people();track m.id){@if(m.active||m.id===absencePerson){<option [ngValue]="m.id">{{m.name}}</option>}}</select></label>
       <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
+      <label>Backup <select [(ngModel)]="absenceBackup" aria-label="Backup (reemplazo)"><option [ngValue]="0">Sin backup</option>@for(m of people();track m.id){@if((m.active||m.id===absenceBackup)&&m.id!==absencePerson){<option [ngValue]="m.id">{{m.name}}</option>}}</select></label>
       <label>Desde <input type="date" [(ngModel)]="absenceStart" (change)="absenceEnd=absenceStart"></label>
       <label>Hasta <input type="date" [(ngModel)]="absenceEnd"></label>
       <label>Duración <select [(ngModel)]="duration"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select></label>
@@ -67,7 +68,7 @@
       <button class="primary" (click)="saveListAbsence()" [disabled]="working()||!absencePerson">Registrar</button>
     </div>
     <h2>Registro de ausencias ({{absences.length}})</h2>
-    <div class="table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
+    <div class="table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th>Backup</th><th></th></tr></thead><tbody>
       @for(a of absences;track a.id){
         @if(editingAbsence===a.id){
         <tr class="editing">
@@ -77,12 +78,13 @@
           <td><input type="date" [(ngModel)]="ed.endsOn" [min]="ed.startsOn" aria-label="Hasta"></td>
           <td><select [(ngModel)]="ed.duration" aria-label="Duración"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select>
             @if(ed.duration==='HOURS'){<input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="ed.hours" aria-label="Horas">}</td>
+          <td><select [(ngModel)]="ed.backupId" aria-label="Backup (reemplazo)"><option [ngValue]="0">Sin backup</option>@for(m of people();track m.id){@if((m.active||m.id===ed.backupId)&&m.id!==ed.memberId){<option [ngValue]="m.id">{{m.name}}</option>}}</select></td>
           <td><button class="primary" (click)="saveAbsenceEdit()" [disabled]="working()">Guardar</button> <button (click)="cancelAbsenceEdit()" [disabled]="working()">Cancelar</button></td>
         </tr>
         }@else{
-        <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="editAbsence(a)" [disabled]="working()">Editar</button> <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
+        <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td>{{backupName(a.backupMemberId)}}</td><td><button (click)="editAbsence(a)" [disabled]="working()">Editar</button> <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
         }
-      }@empty{<tr><td colspan="6">No hay ausencias registradas.</td></tr>}
+      }@empty{<tr><td colspan="7">No hay ausencias registradas.</td></tr>}
     </tbody></table></div>
     <h2>Feriados de Chile {{now().slice(0,4)}}</h2>
     <p class="hint">Se cargan solos. Solo los excepcionales (por ejemplo, elecciones) se agregan a mano en Configuración.</p>
@@ -176,13 +178,14 @@
         <div class="tools"><button [class.selected]="mode==='project'" (click)="mode='project'">Proyecto</button><button [class.selected]="mode==='absence'" (click)="mode='absence'">Vacaciones / ausencia</button></div>
         @if(mode==='absence'){
         <label>Tipo <select [(ngModel)]="absenceType">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}</select></label>
+        <label>Backup <select [(ngModel)]="absenceBackup"><option [ngValue]="0">Sin backup</option>@for(m of people();track m.id){@if(m.active&&m.id!==person.id){<option [ngValue]="m.id">{{m.name}}</option>}}</select></label>
         <div class="edit-row"><label>Desde <input type="date" [(ngModel)]="rangeFrom"></label><label>Hasta <input type="date" [(ngModel)]="rangeTo"></label></div>
         <label>Duración <select [(ngModel)]="duration"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select></label>
         @if(duration==='HOURS'){<label>Horas <input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="absenceHours"></label>}
         <p><button class="primary" (click)="saveDrawerAbsence()" [disabled]="working()">Registrar ausencia</button></p>
         <h3>Ausencias de {{person.name}}</h3>
         @for(a of personAbsences();track a.id){
-          <p class="seg"><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span>{{kindName(a.kind)}} · {{fmt(a.startsOn)}} → {{fmt(a.endsOn)}} · {{spanName(a)}} <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></p>
+          <p class="seg"><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span>{{kindName(a.kind)}} · {{fmt(a.startsOn)}} → {{fmt(a.endsOn)}} · {{spanName(a)}}@if(a.backupMemberId){ · Backup: {{backupName(a.backupMemberId)}}} <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></p>
         }@empty{<p class="hint">Sin ausencias cercanas a esa fecha.</p>}
         }@else{
         <label>Proyecto <select [(ngModel)]="rangeProject">@for(pr of openOnes(rangeProject);track pr.id){<option [ngValue]="pr.id">{{pr.name}}</option>}</select></label>

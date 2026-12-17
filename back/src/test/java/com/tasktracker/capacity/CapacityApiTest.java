@@ -33,7 +33,7 @@ class CapacityApiTest extends AuthTestSupport {
     @Autowired MockMvc mvc;
     @Autowired ProjectRepository projects;
     @Autowired TeamMemberRepository team;
-    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql"),new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql")).execute(source);}
+    @BeforeEach void schema(){new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql"),new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql"),new FileSystemResource("src/main/resources/db/migration/V9__ausencia_backup.sql")).execute(source);}
     long member(String name){return team.save(TeamMember.builder().name(name).email(name.toLowerCase()+"@example.test").build()).getId();}
     long project(String name){return projects.save(Project.builder().name(name).build()).getId();}
     LocalDate d(String s){return LocalDate.parse(s);}
@@ -44,8 +44,8 @@ class CapacityApiTest extends AuthTestSupport {
         LocalDate prior=d("2027-06-14"),target=d("2027-06-21");
         service.setRules(a,prior,"WEEK",List.of(r(p,75)));
         service.setRules(a,prior.plusDays(2),"DAY",List.of(r(p,0),r(q,100)));
-        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(2),target.plusDays(2),"PERMISO",0,240));
-        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(4),target.plusDays(4),"LICENCIA",0,1440));
+        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(2),target.plusDays(2),"PERMISO",0,240,null));
+        service.addAbsence(new CapacityService.Absence(0,a,target.plusDays(4),target.plusDays(4),"LICENCIA",0,1440,null));
         service.setRules(a,target.plusDays(3),"DAY",List.of(r(p,50),r(q,25)));
         var preview=service.copy(target,a,false).getFirst();
         assertEquals(954,preview.minutes()); assertEquals(4,preview.daysUnavailable());
@@ -158,7 +158,7 @@ class CapacityApiTest extends AuthTestSupport {
         service.setRange(a,p,d("2027-08-16"),d("2027-08-22"),50);
         service.removeDays(a,p,d("2027-08-16"),d("2027-08-20"));
         assertTrue(service.ranges(monday,d("2027-08-31")).stream().filter(r->r.memberId()==a).allMatch(r->!r.endsOn().isAfter(d("2027-08-08"))));
-        service.addAbsence(new CapacityService.Absence(0,a,monday,d("2027-08-06"),"VACACIONES",0,1440));
+        service.addAbsence(new CapacityService.Absence(0,a,monday,d("2027-08-06"),"VACACIONES",0,1440,null));
         assertTrue(service.allAbsences().size()>=service.absences(monday,friday).size());
         mvc.perform(get("/api/capacity/absences").with(owner())).andExpect(status().isOk());
         long id=service.absences(monday,friday).stream().filter(x->x.memberId()==a).findFirst().orElseThrow().id();
@@ -166,15 +166,32 @@ class CapacityApiTest extends AuthTestSupport {
         var leave=service.absences(monday,friday).stream().filter(x->x.memberId()==a).map(x->x.startsOn()+"/"+x.endsOn()+" "+x.kind()).sorted().toList();
         assertEquals(List.of("2027-08-02/2027-08-03 VACACIONES","2027-08-05/2027-08-06 VACACIONES"),leave);
     }
+    @Test void anAbsenceCanNameItsBackup() throws Exception {
+        long a=member("BkAna"),b=member("BkBea");
+        mvc.perform(post("/api/capacity/absences").with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+a+",\"startsOn\":\"2027-10-04\",\"endsOn\":\"2027-10-05\",\"kind\":\"VACACIONES\",\"fromMinute\":0,\"toMinute\":1440,\"backupMemberId\":"+b+"}"))
+            .andExpect(status().isNoContent());
+        var saved=service.allAbsences().stream().filter(x->x.memberId()==a).findFirst().orElseThrow();
+        assertEquals(b,saved.backupMemberId());
+        mvc.perform(put("/api/capacity/absences/"+saved.id()).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+a+",\"startsOn\":\"2027-10-04\",\"endsOn\":\"2027-10-05\",\"kind\":\"VACACIONES\",\"fromMinute\":0,\"toMinute\":1440,\"backupMemberId\":"+a+"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/capacity/absences/"+saved.id()).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+a+",\"startsOn\":\"2027-10-04\",\"endsOn\":\"2027-10-05\",\"kind\":\"VACACIONES\",\"fromMinute\":0,\"toMinute\":1440,\"backupMemberId\":999999999}"))
+            .andExpect(status().isBadRequest());
+        assertEquals(b,service.allAbsences().stream().filter(x->x.id()==saved.id()).findFirst().orElseThrow().backupMemberId());
+        service.removeAbsenceDays(saved.id(),d("2027-10-05"),d("2027-10-05"));
+        assertEquals(b,service.allAbsences().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().backupMemberId());
+    }
     @Test void anAbsenceCanBeEdited() throws Exception {
         long a=member("EditAna"),b=member("EditBea");
-        service.addAbsence(new CapacityService.Absence(0,a,d("2027-09-06"),d("2027-09-07"),"VACACIONES",0,1440));
+        service.addAbsence(new CapacityService.Absence(0,a,d("2027-09-06"),d("2027-09-07"),"VACACIONES",0,1440,null));
         long id=service.allAbsences().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().id();
         mvc.perform(put("/api/capacity/absences/"+id).with(owner()).with(csrf()).contentType("application/json")
             .content("{\"memberId\":"+b+",\"startsOn\":\"2027-09-08\",\"endsOn\":\"2027-09-10\",\"kind\":\"LICENCIA\",\"fromMinute\":0,\"toMinute\":240}"))
             .andExpect(status().isNoContent());
         var edited=service.allAbsences().stream().filter(x->x.id()==id).findFirst().orElseThrow();
-        assertEquals(new CapacityService.Absence(id,b,d("2027-09-08"),d("2027-09-10"),"LICENCIA",0,240),edited);
+        assertEquals(new CapacityService.Absence(id,b,d("2027-09-08"),d("2027-09-10"),"LICENCIA",0,240,null),edited);
         assertTrue(service.allAbsences().stream().noneMatch(x->x.memberId()==a));
         mvc.perform(put("/api/capacity/absences/"+id).with(owner()).with(csrf()).contentType("application/json")
             .content("{\"memberId\":"+b+",\"startsOn\":\"2027-09-10\",\"endsOn\":\"2027-09-08\",\"kind\":\"LICENCIA\",\"fromMinute\":0,\"toMinute\":240}"))
@@ -240,7 +257,7 @@ class CapacityApiTest extends AuthTestSupport {
     @Test void someoneOnLeaveTodayIsNotShownAsFreeAndTheExportsNameTheAbsence() throws Exception {
         long a=member("LeaveVale");service.addToRoster(a);
         LocalDate today=CapacityService.today(),last=today.plusDays(20);
-        service.addAbsence(new CapacityService.Absence(0,a,today,last,"VACACIONES",0,1440));
+        service.addAbsence(new CapacityService.Absence(0,a,today,last,"VACACIONES",0,1440,null));
         var row=service.overview().people().stream().filter(x->x.member().id()==a).findFirst().orElseThrow();
         assertEquals("Vacaciones",row.todayStatus());
         assertTrue(row.backOn().isAfter(last));assertEquals(row.backOn(),row.freeFrom());
