@@ -44,7 +44,7 @@ public class CapacityService {
     public record Project(long id,String name,Integer effortMinutes,LocalDate startsOn,boolean closed){}
     public record Rule(long memberId,long projectId,LocalDate date,String basis,int percent){}
     record Key(long member,LocalDate date,String basis){}
-    public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute){}
+    public record Absence(long id,long memberId,LocalDate startsOn,LocalDate endsOn,String kind,int fromMinute,int toMinute,Long backupMemberId){}
     record Closing(LocalDate date,String region,String label){}
     public record Allocation(long projectId,String project,int percent,int minutes){}
     public record Day(LocalDate date,int available,int assigned,int free,int overload,String status,List<Allocation> allocations,List<String> absences,int away){}
@@ -143,17 +143,17 @@ public class CapacityService {
     }
     /** Registro completo de ausencias, sin límite de fechas. */
     public List<Absence> allAbsences(){
-        return db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute FROM capacity_absence ORDER BY starts_on DESC,id DESC",
+        return db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute,backup_member_id FROM capacity_absence ORDER BY starts_on DESC,id DESC",
             (r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),
-                r.getString(5),r.getInt(6),r.getInt(7)));
+                r.getString(5),r.getInt(6),r.getInt(7),r.getObject(8,Long.class)));
     }
     public List<Absence> absences(LocalDate start,LocalDate end){
         validateRange(start,end,366);
         return db.query("""
-          SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute FROM capacity_absence
+          SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute,backup_member_id FROM capacity_absence
           WHERE starts_on<=? AND ends_on>=? ORDER BY starts_on,id
           """,(r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),
-            r.getString(5),r.getInt(6),r.getInt(7)),end,start);
+            r.getString(5),r.getInt(6),r.getInt(7),r.getObject(8,Long.class)),end,start);
     }
     List<Rule> rules(LocalDate from,LocalDate to){
         return db.query("""
@@ -268,8 +268,8 @@ public class CapacityService {
     @Transactional
     public void addAbsence(Absence a){
         lock("team_members",a.memberId()); validateAbsence(a);
-        db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",
-            a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute());
+        db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute,backup_member_id) VALUES(?,?,?,?,?,?,?)",
+            a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute(),a.backupMemberId());
     }
     /** Edita una ausencia registrada: persona, tipo, fechas y duración. Un tipo ya inactivo se puede conservar al editar. */
     @Transactional
@@ -277,14 +277,18 @@ public class CapacityService {
         var current=db.queryForList("SELECT kind FROM capacity_absence WHERE id=?",String.class,id);
         if(current.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa ausencia ya no existe.");
         lock("team_members",a.memberId()); validateAbsence(a,current.getFirst());
-        db.update("UPDATE capacity_absence SET member_id=?,starts_on=?,ends_on=?,kind=?,from_minute=?,to_minute=? WHERE id=?",
-            a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute(),id);
+        db.update("UPDATE capacity_absence SET member_id=?,starts_on=?,ends_on=?,kind=?,from_minute=?,to_minute=?,backup_member_id=? WHERE id=?",
+            a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute(),a.backupMemberId(),id);
     }
     private void validateAbsence(Absence a){validateAbsence(a,null);}
     private void validateAbsence(Absence a,String keepKind){
         validateRange(a.startsOn(),a.endsOn(),366);
         if(a.kind()==null||db.queryForObject("SELECT COUNT(*) FROM catalog_option WHERE catalog='ABSENCE_TYPE' AND code=?"+(a.kind().equals(keepKind)?"":" AND active=TRUE"),Integer.class,a.kind())==0
             ||a.fromMinute()<0||a.toMinute()>1440||a.toMinute()<=a.fromMinute())bad("Tramo de ausencia inválido.");
+        if(a.backupMemberId()!=null){
+            if(a.backupMemberId()==a.memberId())bad("El backup debe ser otra persona distinta de quien se ausenta.");
+            if(db.queryForObject("SELECT COUNT(*) FROM team_members WHERE id=?",Integer.class,a.backupMemberId())==0)bad("El backup indicado no existe en el equipo.");
+        }
     }
     @Transactional
     public void deleteAbsence(long id){db.update("DELETE FROM capacity_absence WHERE id=?",id);}
@@ -464,8 +468,8 @@ public class CapacityService {
     @Transactional
     public void removeAbsenceDays(long id,LocalDate from,LocalDate to){
         validateRange(from,to,366*3);
-        var found=db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute FROM capacity_absence WHERE id=?",
-            (r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),r.getString(5),r.getInt(6),r.getInt(7)),id);
+        var found=db.query("SELECT id,member_id,starts_on,ends_on,kind,from_minute,to_minute,backup_member_id FROM capacity_absence WHERE id=?",
+            (r,i)->new Absence(r.getLong(1),r.getLong(2),r.getObject(3,LocalDate.class),r.getObject(4,LocalDate.class),r.getString(5),r.getInt(6),r.getInt(7),r.getObject(8,Long.class)),id);
         if(found.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa ausencia ya no existe.");
         var old=found.getFirst();
         if(old.startsOn().isAfter(to)||old.endsOn().isBefore(from))return;
@@ -475,7 +479,7 @@ public class CapacityService {
         if(hasWorkday(old.memberId(),to.plusDays(1),old.endsOn()))insertAbsence(old,to.plusDays(1),old.endsOn());
     }
     private void insertAbsence(Absence a,LocalDate from,LocalDate to){
-        db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",a.memberId(),from,to,a.kind(),a.fromMinute(),a.toMinute());
+        db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute,backup_member_id) VALUES(?,?,?,?,?,?,?)",a.memberId(),from,to,a.kind(),a.fromMinute(),a.toMinute(),a.backupMemberId());
     }
     /** El tablero admite un año por consulta; un período más largo se revisa por tramos. */
     private void rejectOverload(long member,LocalDate from,LocalDate to){

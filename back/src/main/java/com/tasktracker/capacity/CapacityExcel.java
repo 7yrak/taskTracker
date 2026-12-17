@@ -292,7 +292,7 @@ public class CapacityExcel {
     }
     public byte[] absenceList(List<CapacityService.Absence> absences,List<CapacityService.Member> members,Map<String,String> labels,List<CapacityService.Holiday> holidays) throws IOException {
         return workbook(x->{
-            var s=x.table("Ausencias",new int[]{26,24,14,14,18},"Persona","Tipo","Desde","Hasta","Horas por día");
+            var s=x.table("Ausencias",new int[]{26,24,14,14,18,26},"Persona","Tipo","Desde","Hasta","Horas por día","Backup (reemplazo)");
             int i=1;for(var a:absences){
                 var r=s.createRow(i++);
                 x.text(r,0,members.stream().filter(m->m.id()==a.memberId()).map(CapacityService.Member::name).findFirst().orElse(""));
@@ -300,6 +300,7 @@ public class CapacityExcel {
                 if(a.fromMinute()==0&&a.toMinute()==1440)x.text(r,4,"Día completo");
                 else if(a.toMinute()==1440)x.text(r,4,"Medio día (tarde)");
                 else x.hours(r,4,a.toMinute()-a.fromMinute());
+                x.text(r,5,a.backupMemberId()==null?"":members.stream().filter(m->m.id()==a.backupMemberId()).map(CapacityService.Member::name).findFirst().orElse(""));
             }
             var h=x.table("Feriados",new int[]{14,50},"Fecha","Feriado");
             int j=1;for(var day:holidays){var r=h.createRow(j++);x.date(r,0,day.date());x.text(r,1,day.label());}

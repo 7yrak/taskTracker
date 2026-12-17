@@ -38,7 +38,7 @@ class TeamBulkLoadTest extends AuthTestSupport {
     @BeforeEach void schema() {
         new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),
             new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql"),
-            new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql")).execute(source);
+            new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql"),new FileSystemResource("src/main/resources/db/migration/V9__ausencia_backup.sql")).execute(source);
     }
 
     private MockMultipartFile sheet(String[]... rows) throws Exception {

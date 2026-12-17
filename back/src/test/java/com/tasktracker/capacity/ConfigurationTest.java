@@ -36,7 +36,7 @@ class ConfigurationTest extends AuthTestSupport {
     @BeforeEach void schema(){
         new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/V2__capacidad.sql"),
             new FileSystemResource("src/main/resources/db/migration/V3__capacidad_personas.sql"),
-            new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql")).execute(source);
+            new FileSystemResource("src/main/resources/db/migration/V4__configuracion.sql"),new FileSystemResource("src/main/resources/db/migration/V9__ausencia_backup.sql")).execute(source);
     }
     private CatalogService.Option option(String catalog,String code){
         return catalogs.all().stream().filter(o->o.catalog().equals(catalog)&&o.code().equals(code)).findFirst().orElse(null);
@@ -73,7 +73,7 @@ class ConfigurationTest extends AuthTestSupport {
         catalogs.add("ABSENCE_TYPE",new CatalogService.Edit("Capacitación","#00AAFF","C",null,null));
         var member=team.save(TeamMember.builder().name("Tipo Nuevo").email("tipo@example.test").build());
         LocalDate day=LocalDate.parse("2027-03-02");
-        capacity.addAbsence(new CapacityService.Absence(0,member.getId(),day,day,"CAPACITACION",0,1440));
+        capacity.addAbsence(new CapacityService.Absence(0,member.getId(),day,day,"CAPACITACION",0,1440,null));
         assertEquals("Capacitación",capacity.board(day,day,member.getId()).people().getFirst().days().getFirst().status());
         assertEquals(409,rejected(()->catalogs.delete("ABSENCE_TYPE","CAPACITACION")));
         capacity.setDefaultWeek(new int[]{540,540,540,540,360,0,0});
