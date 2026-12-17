@@ -73,7 +73,11 @@ export class CapacityComponent {
     person:Member|null=null;
     scheduleNumbers:number[]=[]; region='CL';
     absenceStart='';absenceEnd='';absenceType='VACACIONES';duration:'FULL'|'AM'|'PM'|'HOURS'='FULL';absenceHours=2;
-    absencePerson=0;mode:'project'|'absence'='project';
+    absencePerson=0;
+    /** Edición en línea de una fila del registro de ausencias. */
+    editingAbsence:number|null=null;
+    ed={memberId:0,kind:'',startsOn:'',endsOn:'',duration:'FULL' as 'FULL'|'AM'|'PM'|'HOURS',hours:2};
+    mode:'project'|'absence'='project';
     absences:AbsenceRow[]=[];
     holidayList:{date:string;region:string;label:string;manual:boolean}[]=[];
     closureDate='';closureRegion='CL';closureLabel='';
@@ -356,6 +360,7 @@ export class CapacityComponent {
         }
         return [...totals].map(([kind,days])=>({kind,days:new Intl.NumberFormat('es-CL',{maximumFractionDigits:2}).format(days)}));
     }
+    kindKnown(k:string){return this.types.some(t=>t[0]===k);}
     kindName(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.label??k;}
     kindCode(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.letter||'O';}
     kindColor(k:string){return ABSENCE_TYPES.find(t=>t.code===k)?.color||'#94a3b8';}
@@ -382,8 +387,32 @@ export class CapacityComponent {
         if(!member){this.error.set('Elige a la persona.');return;}
         return this.saveAbsence(member,this.absenceStart,this.absenceEnd);
     }
+    private halfDay(member:Member|undefined){return member?Math.round(Math.max(...member.minutes.slice(0,5))/2):0;}
+    editAbsence(a:AbsenceRow){
+        const half=this.halfDay(this.people().find(m=>m.id===a.memberId));
+        let duration:'FULL'|'AM'|'PM'|'HOURS'='HOURS',hours=(a.toMinute-a.fromMinute)/60;
+        if(a.fromMinute===0&&a.toMinute===1440){duration='FULL';hours=2;}
+        else if(a.fromMinute===0&&a.toMinute===half){duration='AM';hours=2;}
+        else if(a.toMinute===1440&&a.fromMinute===half){duration='PM';hours=2;}
+        this.ed={memberId:a.memberId,kind:a.kind,startsOn:a.startsOn,endsOn:a.endsOn,duration,hours};
+        this.editingAbsence=a.id;this.error.set('');this.message.set('');
+    }
+    cancelAbsenceEdit(){this.editingAbsence=null;}
+    saveAbsenceEdit(){
+        const id=this.editingAbsence,e=this.ed,member=this.people().find(m=>m.id===e.memberId);
+        if(id===null)return;
+        if(!member||!e.startsOn||!e.endsOn||e.endsOn<e.startsOn){this.error.set('Revisa la persona y las fechas de la ausencia.');return;}
+        const half=this.halfDay(member);
+        const span={FULL:[0,1440],AM:[0,half],PM:[half,1440],HOURS:[0,Math.round(e.hours*60)]}[e.duration];
+        if(span[1]<=span[0]){this.error.set('Indica cuántas horas dura la ausencia.');return;}
+        return this.act(async()=>{
+            await firstValueFrom(this.http.put(this.api+'/absences/'+id,{memberId:e.memberId,startsOn:e.startsOn,endsOn:e.endsOn,kind:e.kind,fromMinute:span[0],toMinute:span[1]}));
+            this.editingAbsence=null;
+        },'Ausencia actualizada para '+member.name+'.');
+    }
     saveSchedule(){return this.act(()=>firstValueFrom(this.http.put(this.api+'/people/'+this.person!.id+'/schedule',{minutes:this.scheduleNumbers.map(h=>Math.round(h*60)),region:this.region})),'Jornada guardada.');}
     deleteAbsence(id:number){
+        if(this.editingAbsence===id)this.editingAbsence=null;
         return this.act(async()=>{await firstValueFrom(this.http.delete(this.api+'/absences/'+id));if(this.view!=='absences')await this.readAbsences();},'Ausencia retirada.');
     }
     saveHoliday(){return this.act(()=>firstValueFrom(this.http.put(this.api+'/holidays',{date:this.closureDate,region:this.closureRegion,label:this.closureLabel})),'Feriado complementario guardado.');}

@@ -66,6 +66,7 @@ public class CapacityController {
         return from==null&&to==null?service.allAbsences():service.absences(from,to);
     }
     @PostMapping("/absences") public ResponseEntity<Void> add(@RequestBody CapacityService.Absence a){service.addAbsence(a);return ResponseEntity.noContent().build();}
+    @PutMapping("/absences/{id}") public ResponseEntity<Void> updateAbsence(@PathVariable long id,@RequestBody CapacityService.Absence a){service.updateAbsence(id,a);return ResponseEntity.noContent().build();}
     @DeleteMapping("/absences/{id}/days") public ResponseEntity<Void> removeAbsenceDays(@PathVariable long id,@RequestParam LocalDate from,@RequestParam LocalDate to){
         service.removeAbsenceDays(id,from,to);return ResponseEntity.noContent().build();
     }

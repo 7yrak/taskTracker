@@ -69,7 +69,19 @@
     <h2>Registro de ausencias ({{absences.length}})</h2>
     <div class="table-wrap" tabindex="0"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Duración</th><th></th></tr></thead><tbody>
       @for(a of absences;track a.id){
-        <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
+        @if(editingAbsence===a.id){
+        <tr class="editing">
+          <th><select [(ngModel)]="ed.memberId" aria-label="Persona">@for(m of people();track m.id){@if(m.active||m.id===ed.memberId){<option [ngValue]="m.id">{{m.name}}</option>}}</select></th>
+          <td><select [(ngModel)]="ed.kind" aria-label="Tipo">@for(t of types;track t[0]){<option [value]="t[0]">{{t[1]}}</option>}@if(!kindKnown(ed.kind)){<option [value]="ed.kind">{{kindName(ed.kind)}}</option>}</select></td>
+          <td><input type="date" [(ngModel)]="ed.startsOn" (change)="ed.endsOn=ed.endsOn<ed.startsOn?ed.startsOn:ed.endsOn" aria-label="Desde"></td>
+          <td><input type="date" [(ngModel)]="ed.endsOn" [min]="ed.startsOn" aria-label="Hasta"></td>
+          <td><select [(ngModel)]="ed.duration" aria-label="Duración"><option value="FULL">Día completo</option><option value="AM">Medio día (mañana)</option><option value="PM">Medio día (tarde)</option><option value="HOURS">Algunas horas</option></select>
+            @if(ed.duration==='HOURS'){<input type="number" min="0.25" max="12" step="0.25" [(ngModel)]="ed.hours" aria-label="Horas">}</td>
+          <td><button class="primary" (click)="saveAbsenceEdit()" [disabled]="working()">Guardar</button> <button (click)="cancelAbsenceEdit()" [disabled]="working()">Cancelar</button></td>
+        </tr>
+        }@else{
+        <tr><th>{{memberName(a.memberId)}}</th><td><span class="tag" [style.--kind]="kindColor(a.kind)" [style.--ink]="kindInk(a.kind)">{{kindCode(a.kind)}}</span> {{kindName(a.kind)}}</td><td>{{fmt(a.startsOn)}}</td><td>{{fmt(a.endsOn)}}</td><td>{{spanName(a)}}</td><td><button (click)="editAbsence(a)" [disabled]="working()">Editar</button> <button (click)="deleteAbsence(a.id)" [disabled]="working()">Quitar</button></td></tr>
+        }
       }@empty{<tr><td colspan="6">No hay ausencias registradas.</td></tr>}
     </tbody></table></div>
     <h2>Feriados de Chile {{now().slice(0,4)}}</h2>
