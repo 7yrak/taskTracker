@@ -166,6 +166,23 @@ class CapacityApiTest extends AuthTestSupport {
         var leave=service.absences(monday,friday).stream().filter(x->x.memberId()==a).map(x->x.startsOn()+"/"+x.endsOn()+" "+x.kind()).sorted().toList();
         assertEquals(List.of("2027-08-02/2027-08-03 VACACIONES","2027-08-05/2027-08-06 VACACIONES"),leave);
     }
+    @Test void anAbsenceCanBeEdited() throws Exception {
+        long a=member("EditAna"),b=member("EditBea");
+        service.addAbsence(new CapacityService.Absence(0,a,d("2027-09-06"),d("2027-09-07"),"VACACIONES",0,1440));
+        long id=service.allAbsences().stream().filter(x->x.memberId()==a).findFirst().orElseThrow().id();
+        mvc.perform(put("/api/capacity/absences/"+id).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+b+",\"startsOn\":\"2027-09-08\",\"endsOn\":\"2027-09-10\",\"kind\":\"LICENCIA\",\"fromMinute\":0,\"toMinute\":240}"))
+            .andExpect(status().isNoContent());
+        var edited=service.allAbsences().stream().filter(x->x.id()==id).findFirst().orElseThrow();
+        assertEquals(new CapacityService.Absence(id,b,d("2027-09-08"),d("2027-09-10"),"LICENCIA",0,240),edited);
+        assertTrue(service.allAbsences().stream().noneMatch(x->x.memberId()==a));
+        mvc.perform(put("/api/capacity/absences/"+id).with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+b+",\"startsOn\":\"2027-09-10\",\"endsOn\":\"2027-09-08\",\"kind\":\"LICENCIA\",\"fromMinute\":0,\"toMinute\":240}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/capacity/absences/999999999").with(owner()).with(csrf()).contentType("application/json")
+            .content("{\"memberId\":"+b+",\"startsOn\":\"2027-09-08\",\"endsOn\":\"2027-09-10\",\"kind\":\"LICENCIA\",\"fromMinute\":0,\"toMinute\":240}"))
+            .andExpect(status().isNotFound());
+    }
     @Test void adjacentPiecesOfTheSameProjectAndPercentAreJoined(){
         long a=member("JoinEva"),p=project("Join Entel");
         LocalDate monday=d("2027-09-06"),friday=d("2027-09-17");

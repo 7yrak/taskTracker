@@ -267,11 +267,24 @@ public class CapacityService {
     }
     @Transactional
     public void addAbsence(Absence a){
-        lock("team_members",a.memberId()); validateRange(a.startsOn(),a.endsOn(),366);
-        if(a.kind()==null||db.queryForObject("SELECT COUNT(*) FROM catalog_option WHERE catalog='ABSENCE_TYPE' AND code=? AND active=TRUE",Integer.class,a.kind())==0
-            ||a.fromMinute()<0||a.toMinute()>1440||a.toMinute()<=a.fromMinute())bad("Tramo de ausencia inválido.");
+        lock("team_members",a.memberId()); validateAbsence(a);
         db.update("INSERT INTO capacity_absence(member_id,starts_on,ends_on,kind,from_minute,to_minute) VALUES(?,?,?,?,?,?)",
             a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute());
+    }
+    /** Edita una ausencia registrada: persona, tipo, fechas y duración. Un tipo ya inactivo se puede conservar al editar. */
+    @Transactional
+    public void updateAbsence(long id,Absence a){
+        var current=db.queryForList("SELECT kind FROM capacity_absence WHERE id=?",String.class,id);
+        if(current.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Esa ausencia ya no existe.");
+        lock("team_members",a.memberId()); validateAbsence(a,current.getFirst());
+        db.update("UPDATE capacity_absence SET member_id=?,starts_on=?,ends_on=?,kind=?,from_minute=?,to_minute=? WHERE id=?",
+            a.memberId(),a.startsOn(),a.endsOn(),a.kind(),a.fromMinute(),a.toMinute(),id);
+    }
+    private void validateAbsence(Absence a){validateAbsence(a,null);}
+    private void validateAbsence(Absence a,String keepKind){
+        validateRange(a.startsOn(),a.endsOn(),366);
+        if(a.kind()==null||db.queryForObject("SELECT COUNT(*) FROM catalog_option WHERE catalog='ABSENCE_TYPE' AND code=?"+(a.kind().equals(keepKind)?"":" AND active=TRUE"),Integer.class,a.kind())==0
+            ||a.fromMinute()<0||a.toMinute()>1440||a.toMinute()<=a.fromMinute())bad("Tramo de ausencia inválido.");
     }
     @Transactional
     public void deleteAbsence(long id){db.update("DELETE FROM capacity_absence WHERE id=?",id);}
