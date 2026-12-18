@@ -98,12 +98,61 @@
   }
   .mat-column-select {
     width: 44px;
+    padding: 0;
+    // Área táctil de 44 px con una casilla visible de 18 px dibujada en ::before.
     input {
+      appearance: none;
+      display: grid;
+      place-items: center;
       width: 44px;
       min-width: 44px;
       height: 44px;
-      accent-color: var(--accent);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
       cursor: pointer;
+      &::before {
+        content: '';
+        grid-area: 1 / 1;
+        box-sizing: border-box;
+        width: 18px;
+        height: 18px;
+        border: 2px solid var(--text-muted);
+        border-radius: 4px;
+        background: var(--bg-card);
+        transition: background var(--transition), border-color var(--transition);
+      }
+      &::after {
+        content: '';
+        grid-area: 1 / 1;
+        box-sizing: border-box;
+      }
+      &:hover:not(:disabled)::before { border-color: var(--accent); background: var(--accent-dim); }
+      &:is(:checked, :indeterminate)::before,
+      &:is(:checked, :indeterminate):hover:not(:disabled)::before {
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+      &:checked::after {
+        width: 6px;
+        height: 11px;
+        margin-top: -2px;
+        border: solid var(--on-accent);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      &:indeterminate::after {
+        width: 10px;
+        height: 2px;
+        margin: 0;
+        border: 0;
+        background: var(--on-accent);
+        transform: none;
+      }
+      &:focus-visible { outline: none; }
+      &:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+      &:disabled { cursor: default; opacity: 0.5; }
     }
   }
 }
@@ -209,16 +258,50 @@ mat-select {
   }
 }
 
+// Va bajo la tabla para que al marcar la primera fila no se muevan las demás.
 .selection-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-top: 12px;
   padding: 8px 12px;
-  background: var(--accent-dim);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
+}
+.selection-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 0 0;
+  white-space: nowrap;
+  color: var(--text-primary);
+  strong {
+    min-width: 28px;
+    padding: 3px 8px;
+    box-sizing: border-box;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    text-align: center;
+  }
+  span {
+    padding-left: 8px;
+    border-left: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+}
+.selection-clear { --mat-button-text-label-text-color: var(--text-primary); }
+@media (max-width: 600px) {
+  .selection-bar {
+    button { min-height: 44px; padding-inline: 6px; letter-spacing: 0; }
+    button:not(.selection-clear) { flex: 1 1 40%; }
+  }
+  .selection-count { gap: 6px; }
 }
 .status-chip {
   display: inline-block;
@@ -258,5 +341,11 @@ mat-select {
   td.mat-mdc-cell { padding-block: 3px; }
   .action-btns { display: flex; flex-wrap: nowrap; gap: 4px; }
   .action-btns .action-btn { width: 44px !important; height: 44px !important; }
-  .mat-column-select input { display: block; margin: 0; }
+  tr.selected-row:not(.editing-row) td.mat-mdc-cell {
+    background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+    &:first-of-type { box-shadow: inset 3px 0 0 var(--accent); }
+  }
+  tr.selected-row:not(.editing-row):hover td.mat-mdc-cell {
+    background-color: color-mix(in srgb, var(--accent) 16%, var(--bg-card));
+  }
 }
