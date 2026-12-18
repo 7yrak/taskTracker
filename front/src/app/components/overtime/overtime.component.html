@@ -99,18 +99,6 @@
       <span>{{ p.person }}: {{ p.hours | number: '1.0-2' }} h</span>
     }
   </div>
-  @if (selection.length) {
-    <div class="selection-bar" role="group" aria-label="Acciones sobre los registros seleccionados">
-      <strong>{{ selection.length }} seleccionados · {{ selectionHours | number: '1.0-2' }} h</strong>
-      <button mat-flat-button (click)="setSent(true)" [disabled]="!canSet(true)">
-        <mat-icon>send</mat-icon> Marcar como Enviada
-      </button>
-      <button mat-stroked-button (click)="setSent(false)" [disabled]="!canSet(false)">
-        <mat-icon>undo</mat-icon> Volver a Pendiente
-      </button>
-      <button mat-stroked-button (click)="clearSelection()" [disabled]="busy">Quitar selección</button>
-    </div>
-  }
   @if (loading) {
     <p role="status">Cargando…</p>
   } @else {
@@ -272,6 +260,7 @@
           mat-row
           *matRowDef="let row; columns: columns"
           [class.editing-row]="inlineId === row.id"
+          [class.selected-row]="isSelected(row)"
         ></tr>
         <tr *matNoDataRow>
           <td [attr.colspan]="columns.length" class="empty">
@@ -279,6 +268,24 @@
           </td>
         </tr>
       </table>
+    </div>
+  }
+  @if (selection.length) {
+    <div class="selection-bar" role="group" aria-label="Acciones sobre los registros seleccionados">
+      <p class="selection-count" role="status">
+        <strong>{{ selection.length }}</strong>
+        {{ selection.length === 1 ? 'seleccionado' : 'seleccionados' }}
+        <span>{{ selectionHours | number: '1.0-2' }} h</span>
+      </p>
+      <button mat-button class="selection-clear" (click)="clearSelection()" [disabled]="busy">
+        <mat-icon>close</mat-icon> Quitar selección
+      </button>
+      <button mat-stroked-button (click)="setSent(false)" [disabled]="!canSet(false)">
+        <mat-icon>undo</mat-icon> Volver a Pendiente
+      </button>
+      <button mat-flat-button (click)="setSent(true)" [disabled]="!canSet(true)">
+        <mat-icon>send</mat-icon> Marcar como Enviada
+      </button>
     </div>
   }
   <datalist id="overtime-people">
